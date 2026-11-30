@@ -511,17 +511,24 @@ if (session.step === 'amount') {
     `players/${session.playerId}/balance`
   );
 
-  const result = await balanceRef.transaction((current) => {
-    const balance = Number(current || 0);
+ 
+const balanceSnapshot = await balanceRef.once('value');
+const startingBalance = Number(balanceSnapshot.val() || 0);
 
-    const newBalance = session.action === 'add'
-      ? balance + amount
-      : balance - amount;
+const result = await balanceRef.transaction((current) => {
+  const balance = current === null
+    ? startingBalance
+    : Number(current);
 
-    if (newBalance < 0) return;
+  const newBalance = session.action === 'add'
+    ? balance + amount
+    : balance - amount;
 
-    return Math.round(newBalance * 100) / 100;
-  });
+  if (newBalance < 0) return;
+
+  return Math.round(newBalance * 100) / 100;
+});
+
 
 
 if (!result.committed) {
