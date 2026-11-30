@@ -523,16 +523,22 @@ if (session.step === 'amount') {
     return Math.round(newBalance * 100) / 100;
   });
 
-  if (!result.committed) {
-    sessions.delete(userId);
 
-    await bot.sendMessage(
-      msg.chat.id,
-      'Balance update failed. Check balance or try again.'
-    );
+if (!result.committed) {
+  const currentBalance = Number(result.snapshot.val() || 0);
 
-    return;
-  }
+  sessions.delete(userId);
+
+  await bot.sendMessage(
+    msg.chat.id,
+    `❌ Insufficient balance!\n\n` +
+    `Current balance: ${money(currentBalance)}\n` +
+    `You cannot remove more than the available balance.`
+  );
+
+  return;
+}
+
 
   const newBalance = Number(result.snapshot.val() || 0);
 
