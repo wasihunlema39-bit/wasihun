@@ -330,27 +330,7 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    // Check for at least one approved deposit
-    const depositSnapshot = await db
-      .ref('transactions')
-      .orderByChild('telegramId')
-      .equalTo(playerId)
-      .once('value');
-
-    const transactions = depositSnapshot.val() || {};
-
-    const hasApprovedDeposit = Object.values(transactions).some(tx =>
-      tx &&
-      tx.type === 'deposit' &&
-      tx.status === 'approved'
-    );
-
-    if (!hasApprovedDeposit) {
-      return res.status(400).json({
-        success: false,
-        message: 'You must make a deposit first'
-      });
-    }
+    
 
     const currentBalance = Number(player.balance || 0);
 
