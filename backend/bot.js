@@ -648,9 +648,7 @@ bot.onText(/\/withdraw/, async (msg) => {
     return bot.sendMessage(chatId, 'Please /start first.');
   }
 
-  
-
-  handleWithdrawMenu(chatId, player);
+  handleWithdrawMenu(chatId, player, tgId);
 });
 
 bot.onText(/\/profile/, async (msg) => {
@@ -983,7 +981,7 @@ if (data === 'menu_deposit') {
 
 if (data === 'menu_withdraw') {
   await bot.answerCallbackQuery(query.id);
-  return handleWithdrawMenu(chatId, player);
+  return handleWithdrawMenu(chatId, player, tgId);
 }
 
 if (data === 'menu_profile') {
@@ -2161,7 +2159,7 @@ async function hasMadeDeposit(telegramId) {
   );
 }
 
-function handleWithdrawMenu(chatId, player) {
+async function handleWithdrawMenu(chatId, player, telegramId) {
   const mainBalance = Number(player.balance || 0);
 
   bot.sendMessage(
