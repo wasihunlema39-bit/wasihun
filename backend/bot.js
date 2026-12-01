@@ -648,16 +648,7 @@ bot.onText(/\/withdraw/, async (msg) => {
     return bot.sendMessage(chatId, 'Please /start first.');
   }
 
-  const deposited = await hasMadeDeposit(tgId);
-
-  if (!deposited) {
-    return bot.sendMessage(
-      chatId,
-      `❌ *ገንዘብ ማውጣት አይችሉም*\n\n` +
-      `ገንዘብ ማውጣት ከመቻልዎ በፊት ቢያንስ አንድ ጊዜ ዴፖዚት ማድረግ አለብዎት።`,
-      { parse_mode: 'Markdown' }
-    );
-  }
+  
 
   handleWithdrawMenu(chatId, player);
 });
@@ -989,29 +980,9 @@ if (data === 'menu_deposit') {
   return handleDepositMenu(chatId, player);
 }
 
+
 if (data === 'menu_withdraw') {
-
-  const deposited = await hasMadeDeposit(tgId);
-
-  if (!deposited) {
-
-    await bot.answerCallbackQuery(query.id, {
-      text: '❌ You must make a deposit first',
-      show_alert: true
-    });
-
-    await bot.sendMessage(
-      chatId,
-      `❌ *ገንዘብ ማውጣት አይችሉም*\n\n` +
-      `ገንዘብ ማውጣት ከመቻልዎ በፊት ቢያንስ አንድ ጊዜ ዴፖዚት ማድረግ አለብዎት።`,
-      { parse_mode: 'Markdown' }
-    );
-
-    return;
-  }
-
   await bot.answerCallbackQuery(query.id);
-
   return handleWithdrawMenu(chatId, player);
 }
 
