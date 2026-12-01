@@ -270,18 +270,14 @@ const newBonusBalance =
     });
   }
 });
+
 // ============================================================
 // PLAYER — SUBMIT WITHDRAWAL
 // ============================================================
 
 app.post('/api/withdraw', async (req, res) => {
   try {
-    const {
-      telegramId,
-      amount,
-      method,
-      account
-    } = req.body || {};
+    const { telegramId, amount, method, account } = req.body || {};
 
     if (!db) {
       return res.status(500).json({
@@ -297,6 +293,7 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
+    const playerId = String(telegramId);
     const requestedAmount = Number(amount);
 
     if (!Number.isFinite(requestedAmount) || requestedAmount < 50) {
@@ -322,8 +319,6 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    const playerId = String(telegramId);
-
     const playerRef = db.ref(`players/${playerId}`);
     const playerSnapshot = await playerRef.once('value');
     const player = playerSnapshot.val();
@@ -335,19 +330,30 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
+    // Check for at least one approved deposit
+    const depositSnapshot = await db
+      .ref('transactions')
+      .orderByChild('telegramId')
+      .equalTo(playerId)
+      .once('value');
+
+    const transactions = depositSnapshot.val() || {};
+
+    const hasApprovedDeposit = Object.values(transactions).some(tx =>
+      tx &&
+      tx.type === 'deposit' &&
+      tx.status === 'approved'
+    );
+
+    if (!hasApprovedDeposit) {
+      return res.status(400).json({
+        success: false,
+        message: 'You must make a deposit first'
+      });
+    }
+
     const currentBalance = Number(player.balance || 0);
 
-// Must leave at least 50 Br
-if (currentBalance - requestedAmount < 50) {
-  return res.status(400).json({
-    success: false,
-    message: 'You must leave at least 50 Br in your balance'
-  });
-}
-
-    const currentBalance = Number(player.balance || 0);
-
-    // Must leave at least 50 Br
     if (currentBalance - requestedAmount < 50) {
       return res.status(400).json({
         success: false,
@@ -357,10 +363,8 @@ if (currentBalance - requestedAmount < 50) {
 
     const newBalance = currentBalance - requestedAmount;
 
-    // Deduct balance
     await playerRef.child('balance').set(newBalance);
 
-    // Create pending withdrawal transaction
     const transactionRef = db.ref('transactions').push();
 
     await transactionRef.set({
@@ -396,6 +400,7 @@ if (currentBalance - requestedAmount < 50) {
     });
   }
 });
+
 // ============================================================
 // PLAYER — WALLET HISTORY
 // ============================================================
