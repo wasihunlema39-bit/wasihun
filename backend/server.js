@@ -335,27 +335,15 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    // Player must have at least one approved deposit
-    const transactionsSnapshot = await db
-      .ref('transactions')
-      .orderByChild('telegramId')
-      .equalTo(playerId)
-      .once('value');
+    const currentBalance = Number(player.balance || 0);
 
-    const transactions = transactionsSnapshot.val() || {};
-
-    const hasApprovedDeposit = Object.values(transactions).some(transaction =>
-      transaction &&
-      transaction.type === 'deposit' &&
-      transaction.status === 'approved'
-    );
-
-    if (!hasApprovedDeposit) {
-      return res.status(400).json({
-        success: false,
-        message: 'You must make at least one approved deposit before withdrawing'
-      });
-    }
+// Must leave at least 50 Br
+if (currentBalance - requestedAmount < 50) {
+  return res.status(400).json({
+    success: false,
+    message: 'You must leave at least 50 Br in your balance'
+  });
+}
 
     const currentBalance = Number(player.balance || 0);
 
