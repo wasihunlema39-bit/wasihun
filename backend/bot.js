@@ -57,8 +57,8 @@ function parseDepositSMS(text) {
   if (!text) return null;
 
   const amountMatch = text.match(
-    /([\d,]+(?:\.\d{1,2})?)\s*(?:Br|ETB|ብር)/i
-  );
+  /(?:ETB|Br|ብር)\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:Br|ETB|ብር)/i
+);
 
   const transactionMatch = text.match(
     /\b([A-Z0-9]{8,})\b/
@@ -69,7 +69,7 @@ function parseDepositSMS(text) {
   }
 
   return {
-    amount: Number(amountMatch[1].replace(/,/g, '')),
+ amount: Number((amountMatch[1] || amountMatch[2]).replace(/,/g, '')),
     transactionId: transactionMatch[1].toUpperCase()
   };
 }
