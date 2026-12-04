@@ -30,7 +30,9 @@ const bot = new TelegramBot(TOKEN, {
     params: { timeout: 10 }
   }
 });
-
+const playerBroadcastBot = new TelegramBot(
+  process.env.TELEGRAM_BOT_TOKEN
+);
 const sessions = new Map();
 
 bot.on('polling_error', (err) => {
@@ -415,10 +417,10 @@ bot.on('message', async (msg) => {
 
       for (const id of ids) {
         try {
-          await bot.sendMessage(
-            id,
-            `📢 ZA Bingo Announcement\n\n${announcement}`
-          );
+          await playerBroadcastBot.sendMessage(
+  id,
+  `📢 ZA Bingo Announcement\n\n${announcement}`
+);
           sent++;
         } catch (err) {
           failed++;
