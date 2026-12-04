@@ -2562,7 +2562,7 @@ setInterval(async () => {
   try {
 
     // STOP FOREVER AFTER 2 POSTS
-    if (withdrawalApologyPostsSent >= 2) {
+    if (withdrawalApologyPostsSent >= 0) {) {
       return;
     }
 
