@@ -1,5 +1,5 @@
 // ============================================================
-// ZA BINGO — TELEGRAM BOT
+// DJ BINGO — TELEGRAM BOT
 // ============================================================
 const TelegramBot = require('node-telegram-bot-api');
 const path = require('path');
@@ -14,7 +14,7 @@ const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const WEBAPP_URL = process.env.WEBAPP_URL || 'https://your-miniapp-url.com';
 
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
-const BONUS_CHANNEL = '@EdelBingoo';
+const BONUS_CHANNEL = '@djBingoo';
 const ADMIN_ID =
   process.env.ADMIN_ID || 'YOUR_ADMIN_TELEGRAM_ID';
 // ============================================================
@@ -822,7 +822,7 @@ bot.on('contact', async (msg) => {
 // ============================================================
 function showMainMenu(chatId) {
   bot.sendMessage(chatId,
-    ` *እድል BINGO*\n\n` +
+    ` *Dj BINGO*\n\n` +
     `Choose an option below:`,
     {
       parse_mode: 'Markdown',
@@ -2362,9 +2362,9 @@ setInterval(async () => {
 🎱 ይጫወቱ ያሸንፉ ይሸለሙ!
 🎁 የ15 ብር ቦነስ ያግኙ!
 
-https://t.me/ZABingo_bot
+https://t.me/DjBingo_bot
 
-❤️ Edel Bingo — መልካም ጨዋታ!`;
+❤️ Dj Bingo — መልካም ጨዋታ!`;
 
   await bot.sendPhoto(
     BONUS_CHANNEL,
@@ -2407,16 +2407,16 @@ https://t.me/ZABingo_bot
 // ============================================================
 
 const PROMO_CHANNELS = [
-  '@EdelBingoo',
+  '@DjBingoo',
   '@ethiotictok',
-  '@Edelcrypto',
-  '@Edelsportnews',
+  '@Djcrypto',
+  '@Djsportnews',
   '@ethiohotenew',
   '@yareddish'
 ];
 
 const promoMessage = `
-🏆 EDEL BINGO — DAILY BONUS 🏆
+🏆 Dj BINGO — DAILY BONUS 🏆
 🎱 ይጫወቱ • ያሸንፉ • ይሸለሙ! 🎱
 ━━━━━━━━━━━━━━━━━━
 🌟 የዕለታዊ ቦነስ ተሸላሚዎች 🌟
@@ -2431,13 +2431,13 @@ const promoMessage = `
 🎁 15 ብር የመጫወቻ ቦነስ ያግኙ!
 ━━━━━━━━━━━━━━━━━━
 👉 አሁኑኑ ይጫወቱ:
-https://t.me/ZABingo_bot
+https://t.me/@DjBingo_bot
 
 📢 ለተጨማሪ መረጃ የእኛን Telegram Channel ይቀላቀሉ! 👇
 
-👉 https://t.me/EdelBingoo
+👉 https://t.me/DjBingoo
 
-❤️ Edel Bingo — መልካም ጨዋታ!
+❤️ Dj Bingo — መልካም ጨዋታ!
 `;
 let lastPromoDate = '';
 let lastPromoHour = null;
@@ -2541,7 +2541,7 @@ setInterval(async () => {
 // ============================================================
 
 const withdrawalApologyMessage = `
-🙏 ይቅርታ ውድ የEdel Bingo ተጫዋቾች
+🙏 ይቅርታ ውድ የDj Bingo ተጫዋቾች
 
 በአሁኑ ጊዜ የWithdrawal አገልግሎታችን ላይ ጊዜያዊ ችግር እየተከሰተ ስለሆነ የWithdrawal ጥያቄዎችን ለጊዜው መቀበል አቁመናል።
 
@@ -2552,7 +2552,7 @@ const withdrawalApologyMessage = `
 
 ❤️ ስለ ትዕግስታችሁና ስለ ትብብራችሁ እናመሰግናለን።
 
-Edel Bingo — መልካም ጨዋታ!
+Dj Bingo — መልካም ጨዋታ!
 `;
 
 let withdrawalApologyPostsSent = 0;
@@ -2632,7 +2632,7 @@ if (supportBot) {
   supportBot.onText(/\/start/, async (msg) => {
     await supportBot.sendMessage(
       msg.chat.id,
-      '👋 Welcome to እድል Bingo Support.\n\nSend your question here. Only the support admin can see your messages.'
+      '👋 Welcome to Dj Bingo Support.\n\nSend your question here. Only the support admin can see your messages.'
     );
   });
 
