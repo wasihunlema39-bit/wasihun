@@ -702,7 +702,7 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
         first_name: firstName,
         username: username,
         phone: '',
-        balance: 15,
+        balance: 20,
         games_played: 0,
         games_won: 0,
         registration_date: new Date().toISOString()
@@ -713,7 +713,7 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
       await bot.sendPhoto(chatId, welcomePhoto, {
         caption:
           `👑 *እንኳን ደህና መጡ, ${firstName}!* \n\n` +
-          `🎁 *15 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
+          `🎁 *20 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
           `📲 *ምዝገባዎን ለመጨረስ ስልክ ቁጥርዎን ያጋሩ።*`,
         parse_mode: 'Markdown',
         reply_markup: contactKeyboard
