@@ -1312,7 +1312,45 @@ header {
 }
 
 /* ──────────────── PROFILE PAGE ──────────────── */
+/* ── DASHBOARD CONTACT SHARE ── */
+.contact-share-card {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 100%;
+  max-width: 420px;
+  padding: 18px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
 
+.contact-share-icon {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.contact-share-card h3 {
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.contact-share-card p {
+  color: var(--muted);
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+#shareContactBtn {
+  width: 100%;
+  padding: 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
 .profile-grid {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -3429,7 +3467,7 @@ opacity: 1;
   box-sizing: border-box;
 }
 /* ============================================================
-   ZA BINGO — GAME START GRAPHIC
+   Dj BINGO — GAME START GRAPHIC
    ============================================================ */
 
 .game-start-overlay {
