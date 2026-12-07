@@ -716,9 +716,13 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
           `🎁 *20 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
           `📲 *ምዝገባዎን ለመጨረስ ስልክ ቁጥርዎን ያጋሩ።*`,
         parse_mode: 'Markdown',
-        reply_markup: contactKeyboard
       });
 
+await bot.sendMessage(
+  chatId,
+  '👇 Tap SHARE CONTACT below to continue.',
+  { reply_markup: contactKeyboard }
+);
       return;
     }
 
