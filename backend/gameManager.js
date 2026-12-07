@@ -728,10 +728,9 @@ const players = [...roomPlayers];
 
 players.sort(() => Math.random() - 0.5);
 
-const selectedPlayers = players.slice(
-  0,
-  Math.min(playerCount, players.length)
-);
+const selectedPlayers = roomId === '20br'
+  ? players.slice(0, 1)
+  : players.slice(0, Math.min(playerCount, players.length));
 
   // ─────────────────────────────────────────────
   // RANDOM CARTELAS: 2–4 PER PLAYER
