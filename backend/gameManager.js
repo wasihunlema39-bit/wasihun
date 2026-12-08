@@ -417,7 +417,76 @@ this._simulatorScheduler = setInterval(() => {
 
   // ── player ────────────────────────────────────────────────────────────────
 
-  async getOrCreatePlayer(playerId, name, username = '') {
+  
+async getOrCreatePlayer(playerId, name, username = '') {
+  const key = String(playerId);
+
+  // Always get the latest balance from Firebase
+  if (this.db) {
+    const ref = this.db.ref(`players/${key}`);
+    const snap = await ref.once('value');
+
+    if (snap.exists()) {
+      const player = snap.val() || {};
+
+      if (!this._playerCache) {
+        this._playerCache = new Map();
+      }
+
+      this._playerCache.set(key, player);
+
+      return {
+        id: key,
+        ...player
+      };
+    }
+
+    const player = {
+      name,
+      username: username || '',
+      balance: 0,
+      history: []
+    };
+
+    await ref.set(player);
+
+    if (!this._playerCache) {
+      this._playerCache = new Map();
+    }
+
+    this._playerCache.set(key, player);
+
+    return {
+      id: key,
+      ...player
+    };
+  }
+
+  // Memory fallback
+  if (this._playerCache && this._playerCache.has(key)) {
+    return {
+      id: key,
+      ...this._playerCache.get(key)
+    };
+  }
+
+  if (!this._players) {
+    this._players = {};
+  }
+
+  if (!this._players[key]) {
+    this._players[key] = {
+      id: key,
+      name,
+      username: username || '',
+      balance: 100,
+      history: []
+    };
+  }
+
+  return this._players[key];
+}
+
   const key = String(playerId);
 
   // 1. Check memory cache first
