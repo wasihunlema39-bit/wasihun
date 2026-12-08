@@ -1,4 +1,4 @@
-'use strict';
+6'use strict';
 function getEthiopiaDailyKey() {
   const now = new Date();
 
@@ -487,81 +487,7 @@ async getOrCreatePlayer(playerId, name, username = '') {
   return this._players[key];
 }
 
-  const key = String(playerId);
-
-  // 1. Check memory cache first
-  if (this._playerCache && this._playerCache.has(key)) {
-    return {
-      id: key,
-      ...this._playerCache.get(key)
-    };
-  }
-
-  if (this.db) {
-    const ref = this.db.ref(`players/${key}`);
-    const snap = await ref.once('value');
-
-    // 2. Existing player
-    if (snap.exists()) {
-      const player = snap.val();
-
-      if (!this._playerCache) {
-        this._playerCache = new Map();
-      }
-
-      this._playerCache.set(key, player);
-
-      return {
-        id: key,
-        ...player
-      };
-    }
-
-    // 3. New player
-    const player = {
-      name,
-      username: username || '',
-      balance: 0,
-      history: []
-    };
-
-    await ref.set(player);
-
-    if (!this._playerCache) {
-      this._playerCache = new Map();
-    }
-
-    this._playerCache.set(key, player);
-
-    return {
-      id: key,
-      ...player
-    };
-  }
-
-  // 4. Memory fallback
-  if (!this._players) {
-    this._players = {};
-  }
-
-  if (!this._players[key]) {
-    this._players[key] = {
-      id: key,
-      name,
-      username: username || '',
-      balance: 100,
-      history: []
-    };
-  }
-
-  if (!this._playerCache) {
-    this._playerCache = new Map();
-  }
-
-  this._playerCache.set(key, this._players[key]);
-
-  return this._players[key];
-}
+  
 
   async updatePlayerBalance(playerId, delta, historyEntry) {
 
