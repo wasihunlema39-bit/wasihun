@@ -1,4 +1,4 @@
-6'use strict';
+'use strict';
 function getEthiopiaDailyKey() {
   const now = new Date();
 
