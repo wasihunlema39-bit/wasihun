@@ -672,13 +672,12 @@ let gameManager = null;
 
 
 // /start - Register user and collect phone number
-bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
+
+bot.onText(/\/start(?:\s+(.+))?/, async (msg) => {
   const chatId = msg.chat.id;
   const tgId = String(msg.from.id);
   const firstName = msg.from.first_name || 'Player';
   const username = msg.from.username || '';
-
-  broadcastUsers[String(chatId)] = true;
 
   const contactKeyboard = {
     keyboard: [[
@@ -692,6 +691,8 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
   };
 
   try {
+    broadcastUsers[String(chatId)] = true;
+
     const playerRef = db.ref(`players/${tgId}`);
     const snapshot = await playerRef.once('value');
     let player = snapshot.val();
@@ -710,29 +711,39 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg, match) => {
 
       await playerRef.set(player);
 
-      await bot.sendPhoto(chatId, welcomePhoto, {
-        caption:
-          `👑 *እንኳን ደህና መጡ, ${firstName}!* \n\n` +
-          `🎁 *20 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
-          `📲 *ምዝገባዎን ለመጨረስ ስልክ ቁጥርዎን ያጋሩ።*`,
-        parse_mode: 'Markdown',
-      });
+      try {
+        await bot.sendPhoto(chatId, welcomePhoto, {
+          caption:
+            `👑 *እንኳን ደህና መጡ, ${firstName}!* \n\n` +
+            `🎁 *20 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
+            `📲 *ምዝገባዎን ለመጨረስ ስልክ ቁጥርዎን ያጋሩ።*`,
+          parse_mode: 'Markdown'
+        });
+      } catch (photoError) {
+        console.error('Welcome photo error:', photoError.message);
 
-await bot.sendMessage(
-  chatId,
-  '👇 Tap SHARE CONTACT below to continue.',
-  { reply_markup: contactKeyboard }
-);
+        await bot.sendMessage(
+          chatId,
+          `👑 Welcome to DJ BINGO, ${firstName}!\n\n` +
+          `🎁 You received 20 Br bonus!\n\n` +
+          `📱 Share your phone number to continue.`
+        );
+      }
+
+      await bot.sendMessage(
+        chatId,
+        '👇 Tap SHARE CONTACT below to continue.',
+        { reply_markup: contactKeyboard }
+      );
+
       return;
     }
 
-    // Update Telegram profile details without changing balance
     await playerRef.update({
       first_name: firstName,
       username: username
     });
 
-    // Existing player without phone: request contact
     if (!player.phone || !String(player.phone).trim()) {
       await bot.sendMessage(
         chatId,
@@ -742,90 +753,29 @@ await bot.sendMessage(
       return;
     }
 
-    // Existing player with phone
-    showMainMenu(chatId);
+    await showMainMenu(chatId);
 
   } catch (error) {
     console.error('❌ /start error:', error);
-    await bot.sendMessage(
-      chatId,
-      '❌ Something went wrong. Please try again.'
-    );
+
+    try {
+      await bot.sendMessage(
+        chatId,
+        '❌ Registration failed. Please try again later.'
+      );
+    } catch (sendError) {
+      console.error('Telegram error:', sendError.message);
+    }
   }
 });
 
-
-
-// Handle contact sharing
-bot.on('contact', async (msg) => {
-  const chatId = msg.chat.id;
-  const tgId = String(msg.from.id);
-
-  try {
-    if (!msg.contact || !msg.contact.phone_number) {
-      await bot.sendMessage(chatId, '❌ Invalid contact. Please try again.');
-      return;
-    }
-
-    // Only accept the player's own Telegram contact
-    if (
-      msg.contact.user_id &&
-      String(msg.contact.user_id) !== tgId
-    ) {
-      await bot.sendMessage(
-        chatId,
-        '❌ Please share your own phone number.'
-      );
-      return;
-    }
-
-    const playerRef = db.ref(`players/${tgId}`);
-    const snapshot = await playerRef.once('value');
-
-    if (!snapshot.exists()) {
-      await bot.sendMessage(
-        chatId,
-        '❌ Please send /start first.'
-      );
-      return;
-    }
-
-    const phone = msg.contact.phone_number;
-
-    await playerRef.update({
-      phone: phone
-    });
-
-    await bot.sendMessage(
-      chatId,
-      `✅ *የስልክ ቁጥርዎ ተመዝግቧል!*\n\n` +
-      `🎱 *እንኳን ወደ እድል Bingo በደህና መጡ!*`,
-      {
-        parse_mode: 'Markdown',
-        reply_markup: {
-          remove_keyboard: true
-        }
-      }
-    );
-
-    showMainMenu(chatId);
-
-  } catch (error) {
-    console.error('❌ Contact save error:', error);
-
-    await bot.sendMessage(
-      chatId,
-      '❌ Could not save your phone number. Please try again.'
-    );
-  }
-});
 
 
 // ============================================================
 // MAIN MENU
 // ============================================================
 function showMainMenu(chatId) {
-  bot.sendMessage(chatId,
+  return bot.sendMessage(chatId,
     ` *Dj BINGO*\n\n` +
     `Choose an option below:`,
     {
