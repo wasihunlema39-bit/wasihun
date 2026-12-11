@@ -1,5 +1,5 @@
 /**
- * ZA Bingo - New Admin Telegram Bot
+ * Dj Bingo - New Admin Telegram Bot
  * Required Render variables:
  * ADMIN_BOT_TOKEN
  * ADMIN_ID
@@ -69,7 +69,9 @@ function menuKeyboard() {
       [
         { text: '➕ Add Balance', callback_data: 'add_balance' },
         { text: '➖ Remove Balance', callback_data: 'remove_balance' }
-      ],
+      ],[
+  { text: '🤖 Simulated Players', callback_data: 'simulated_players' }
+],
       [
         { text: '📢 Broadcast', callback_data: 'broadcast' },
         { text: '🔄 Refresh', callback_data: 'home' }
@@ -419,7 +421,7 @@ bot.on('message', async (msg) => {
         try {
           await playerBroadcastBot.sendMessage(
   id,
-  `📢 ZA Bingo Announcement\n\n${announcement}`
+  `📢 Dj Bingo Announcement\n\n${announcement}`
 );
           sent++;
         } catch (err) {
