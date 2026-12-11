@@ -162,7 +162,9 @@ async function showPlayers(chatId, messageId) {
 
   await sendOrEdit(chatId, messageId, text, backKeyboard());
 }
-
+showSimulatedPlayers()
+showSimulatedPlayerAction()
+setSimulatedPlayerBlocked()
 // ===============================
 // GAME ROOMS
 // ===============================
@@ -344,6 +346,31 @@ bot.on('callback_query', async (query) => {
   await bot.answerCallbackQuery(query.id).catch(() => {});
 
   try {
+
+  if (query.data === 'simulated_players') {
+    await showSimulatedPlayers(chatId, messageId);
+    return;
+  }
+
+  if (query.data.startsWith('sim_player:')) {
+    const id = query.data.split(':')[1];
+    await showSimulatedPlayerAction(chatId, messageId, id);
+    return;
+  }
+
+  if (
+    query.data.startsWith('sim_block:') ||
+    query.data.startsWith('sim_unblock:')
+  ) {
+    const [action, id] = query.data.split(':');
+    const blocked = action === 'sim_block';
+
+    await setSimulatedPlayerBlocked(id, blocked);
+    await showSimulatedPlayerAction(chatId, messageId, id);
+    return;
+  }
+
+  
     switch (query.data) {
       case 'home':
         sessions.delete(userId);
