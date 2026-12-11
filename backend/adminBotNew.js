@@ -456,7 +456,16 @@ bot.on('callback_query', async (query) => {
   await bot.answerCallbackQuery(query.id).catch(() => {});
 
   try {
+if (query.data.startsWith('players_page:')) {
+  const page = Number(query.data.split(':')[1]);
 
+  if (!Number.isInteger(page) || page < 0) {
+    return;
+  }
+
+  await showPlayers(chatId, messageId, page);
+  return;
+}
   if (query.data === 'simulated_players') {
     await showSimulatedPlayers(chatId, messageId);
     return;
