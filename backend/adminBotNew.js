@@ -162,9 +162,82 @@ async function showPlayers(chatId, messageId) {
 
   await sendOrEdit(chatId, messageId, text, backKeyboard());
 }
-showSimulatedPlayers()
-showSimulatedPlayerAction()
-setSimulatedPlayerBlocked()
+
+// ===============================
+// SIMULATED PLAYERS
+// ===============================
+
+async function showSimulatedPlayers(chatId, messageId) {
+  const playersSnap = await db.ref('players').once('value');
+  const players = playersSnap.val() || {};
+
+  const blocksSnap = await db.ref('simulatedPlayerBlocks').once('value');
+  const blocks = blocksSnap.val() || {};
+
+  const keyboard = [];
+
+  for (let i = 1; i <= 75; i++) {
+    const id = `sim_${i}`;
+    const player = players[id] || {};
+    const name = player.name || player.firstName || `Simulated Player ${i}`;
+    const blocked = blocks[id] === true;
+
+    keyboard.push([{
+      text: `${blocked ? '🔴 Blocked' : '🟢 Active'} — ${name}`,
+      callback_data: `sim_player:${id}`
+    }]);
+  }
+
+  keyboard.push([
+    { text: '⬅️ Admin Menu', callback_data: 'home' }
+  ]);
+
+  await sendOrEdit(
+    chatId,
+    messageId,
+    '🤖 *Simulated Players*\n\nChoose a simulated player:',
+    { inline_keyboard: keyboard }
+  );
+}
+
+async function showSimulatedPlayerAction(chatId, messageId, id) {
+  if (!/^sim_(?:[1-9]|[1-6][0-9]|7[0-5])$/.test(id)) return;
+
+  const playerSnap = await db.ref(`players/${id}`).once('value');
+  const player = playerSnap.val() || {};
+
+  const blockedSnap = await db.ref(`simulatedPlayerBlocks/${id}`).once('value');
+  const blocked = blockedSnap.val() === true;
+
+  const name = player.name || player.firstName || id;
+
+  await sendOrEdit(
+    chatId,
+    messageId,
+    `🤖 *${name}*\nID: \`${id}\`\nStatus: *${blocked ? 'Blocked' : 'Active'}*`,
+    {
+      inline_keyboard: [
+        [{
+          text: blocked ? '🟢 Unblock' : '🔴 Block',
+          callback_data: `${blocked ? 'sim_unblock' : 'sim_block'}:${id}`
+        }],
+        [{
+          text: '⬅️ Back',
+          callback_data: 'simulated_players'
+        }]
+      ]
+    }
+  );
+}
+
+async function setSimulatedPlayerBlocked(id, blocked) {
+  if (!/^sim_(?:[1-9]|[1-6][0-9]|7[0-5])$/.test(id)) {
+    throw new Error('Invalid simulated player ID');
+  }
+
+  await db.ref(`simulatedPlayerBlocks/${id}`).set(blocked);
+}
+
 // ===============================
 // GAME ROOMS
 // ===============================
