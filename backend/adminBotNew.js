@@ -136,31 +136,68 @@ async function sendOrEdit(chatId, messageId, text, keyboard) {
 // PLAYERS
 // ===============================
 
-async function showPlayers(chatId, messageId) {
-  const snapshot = await db.ref('players')
-    .limitToLast(15)
-    .once('value');
-
+async function showPlayers(chatId, messageId, page = 0) {
+  const snapshot = await db.ref('players').once('value');
   const players = snapshot.val() || {};
-  const ids = Object.keys(players).reverse();
 
-  let text = `👥 *Recent Players (${ids.length})*\n\n`;
+  const realPlayers = Object.entries(players)
+    .filter(([id, player]) =>
+      player && !/^sim_\d+$/.test(id)
+    )
+    .sort((a, b) => a[0].localeCompare(b[0]));
 
-  if (ids.length === 0) {
-    text += 'No players found.';
+  const total = realPlayers.length;
+  const perPage = 8;
+  const totalPages = Math.ceil(total / perPage);
+
+  page = Math.max(0, Math.min(page, Math.max(0, totalPages - 1)));
+
+  const currentPlayers = realPlayers.slice(page * perPage, (page + 1) * perPage);
+
+  let text =
+    `👥 *ALL REAL PLAYERS*\n\n` +
+    `Total players: *${total}*\n` +
+    `Page: ${page + 1}/${Math.max(1, totalPages)}\n\n`;
+
+  if (total === 0) {
+    text += 'No real players found.';
   }
 
-  for (const id of ids) {
-    const player = players[id] || {};
-    const name = player.firstName || player.username || 'Player';
+  for (const [id, player] of currentPlayers) {
+    const name = player.firstName || player.first_name || player.username || 'Player';
 
     text +=
-      `• ${name}\n` +
+      `👤 *${name}*\n` +
       `ID: \`${id}\`\n` +
-      `Balance: ${money(player.balance)}\n\n`;
+      `Balance: *${money(player.balance)}*\n\n`;
   }
 
-  await sendOrEdit(chatId, messageId, text, backKeyboard());
+  const keyboard = [];
+  const navigation = [];
+
+  if (page > 0) {
+    navigation.push({
+      text: '⬅️ Previous',
+      callback_data: `players_page:${page - 1}`
+    });
+  }
+
+  if (page + 1 < totalPages) {
+    navigation.push({
+      text: 'Next ➡️',
+      callback_data: `players_page:${page + 1}`
+    });
+  }
+
+  if (navigation.length) keyboard.push(navigation);
+
+  keyboard.push([
+    { text: '⬅️ Admin Menu', callback_data: 'home' }
+  ]);
+
+  await sendOrEdit(chatId, messageId, text, {
+    inline_keyboard: keyboard
+  });
 }
 
 // ===============================
