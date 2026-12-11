@@ -719,7 +719,18 @@ async addSimulatedPlayers(roomId = '5br') {
 
 const roomPlayers = SIMULATOR_GROUPS[roomId] || [];
 
-const players = [...roomPlayers];
+const blockedSnap = await this.db
+  .ref('simulatedPlayerBlocks')
+  .once('value');
+
+const blockedPlayers = blockedSnap.val() || {};
+
+const players = roomPlayers.filter(name => {
+  const originalIndex = SIMULATED_PLAYERS.indexOf(name);
+  const playerId = `sim_${originalIndex + 1}`;
+
+  return blockedPlayers[playerId] !== true;
+});
 
 players.sort(() => Math.random() - 0.5);
 
