@@ -620,9 +620,28 @@ bot.onText(/\/play/, async (msg) => {
     return bot.sendMessage(chatId, 'Please /start first.');
   }
 
-  showMainMenu(chatId);
-});
+  if (!player.phone || !String(player.phone).trim()) {
+    return bot.sendMessage(
+      chatId,
+      '👇 Tap SHARE CONTACT below to complete registration.',
+      {
+        reply_markup: {
+          keyboard: [[
+            { text: '📱 Share Contact', request_contact: true }
+          ]],
+          resize_keyboard: true,
+          one_time_keyboard: true
+        }
+      }
+    );
+  }
 
+  await bot.sendMessage(chatId, '✅ Registration complete.', {
+    reply_markup: { remove_keyboard: true }
+  });
+
+  return await showMainMenu(chatId);
+});
 bot.onText(/\/deposit/, async (msg) => {
   const chatId = msg.chat.id;
   const tgId = String(msg.from.id);
@@ -1164,7 +1183,10 @@ bot.on('message', async (msg) => {
         await playerRef.update({ referralRewardPaid: true });
       }
     }
-    await showMainMenu(chatId);
+    await bot.sendMessage(chatId, '✅ Contact saved successfully.', {
+  reply_markup: { remove_keyboard: true }
+});
+await showMainMenu(chatId);
 
   } catch (error) {
     console.error('Contact handler error:', error);
