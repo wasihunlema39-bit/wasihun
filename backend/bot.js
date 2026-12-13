@@ -664,6 +664,23 @@ bot.onText(/\/profile/, async (msg) => {
 
   handleProfile(chatId, player);
 });
+bot.onText(/\/invite/, async (msg) => {
+  const chatId = msg.chat.id;
+  const tgId = String(msg.from.id);
+
+  const snapshot = await db.ref(`players/${tgId}`).once('value');
+
+  if (!snapshot.exists()) {
+    return bot.sendMessage(chatId, 'Please /start first.');
+  }
+
+  const inviteLink = `https://t.me/djbingo_bot?start=${tgId}`;
+
+  await bot.sendMessage(
+    chatId,
+    `🎁 Invite a friend to DJ Bingo!\n\nShare your personal link:\n${inviteLink}\n\nYou receive 20 Br referral bonus when your friend registers and shares their own contact.`
+  );
+});
 let gameManager = null;
 
 // ============================================================
