@@ -678,7 +678,11 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg) => {
   const tgId = String(msg.from.id);
   const firstName = msg.from.first_name || 'Player';
   const username = msg.from.username || '';
-
+const startPayload = (msg.text || '').split(/\s+/)[1] || '';
+const inviterId =
+  /^\d+$/.test(startPayload) && startPayload !== tgId
+    ? startPayload
+    : '';
   const contactKeyboard = {
     keyboard: [[
       {
@@ -702,7 +706,7 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg) => {
         telegram_id: tgId,
         first_name: firstName,
         username: username,
-        phone: '',
+    invitedBy: inviterId,    phone: '',
         balance: 20,
         games_played: 0,
         games_won: 0,
@@ -1081,6 +1085,44 @@ const broadcastUsers = {};
 // ============================================================
 // TEXT MESSAGE HANDLER (for amount input)
 // ============================================================
+
+// ============================================================
+// CONTACT SHARING HANDLER
+// ============================================================
+bot.on('message', async (msg) => {
+  if (!msg.contact) return;
+
+  const chatId = msg.chat.id;
+  const tgId = String(msg.from.id);
+
+  try {
+    if (String(msg.contact.user_id) !== tgId) {
+      await bot.sendMessage(chatId, '❌ Please share your own contact.');
+      return;
+    }
+
+    const playerRef = db.ref(`players/${tgId}`);
+    const snapshot = await playerRef.once('value');
+    const player = snapshot.val();
+
+    if (!player) {
+      await bot.sendMessage(chatId, 'Please send /start first.');
+      return;
+    }
+
+    await playerRef.update({
+      phone: msg.contact.phone_number
+    });
+
+    await bot.sendMessage(chatId, '✅ Contact saved successfully!');
+
+    await showMainMenu(chatId);
+
+  } catch (error) {
+    console.error('Contact handler error:', error);
+    await bot.sendMessage(chatId, '❌ Contact saving failed. Please try again.');
+  }
+});
 bot.on('message', async (msg) => {
   const chatId = msg.chat.id;
 
