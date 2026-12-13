@@ -1114,9 +1114,30 @@ bot.on('message', async (msg) => {
     await playerRef.update({
       phone: msg.contact.phone_number
     });
+        if (player.invitedBy && !player.referralRewardPaid) {
+      const inviterRef = db.ref(`players/${player.invitedBy}`);
 
-    await bot.sendMessage(chatId, '✅ Contact saved successfully!');
+      const result = await inviterRef.transaction((inviter) => {
+        if (!inviter) return;
 
+        inviter.referralRewards = inviter.referralRewards || {};
+
+        if (inviter.referralRewards[tgId]) return;
+
+        inviter.referralBonusBalance =
+          Number(inviter.referralBonusBalance || 0) + 20;
+
+        inviter.referralRewards[tgId] = true;
+        return inviter;
+      });
+
+      if (
+        result.snapshot.exists() &&
+        result.snapshot.child(`referralRewards/${tgId}`).val() === true
+      ) {
+        await playerRef.update({ referralRewardPaid: true });
+      }
+    }
     await showMainMenu(chatId);
 
   } catch (error) {
