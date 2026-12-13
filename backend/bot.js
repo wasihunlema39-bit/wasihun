@@ -807,7 +807,7 @@ function showMainMenu(chatId) {
           [{ text: ' Play Now', web_app: { url: WEBAPP_URL } }],
           [{ text: ' Deposit', callback_data: 'menu_deposit' }],
           [{ text: ' Withdraw', callback_data: 'menu_withdraw' }],
-          [{ text: ' Profile', callback_data: 'menu_profile' }],
+          [{ text: ' Profile', callback_data: 'menu_profile' }],[{ text: '🎁 Invite Friends', callback_data: 'menu_invite' }],
         ]
       }
     }
@@ -963,6 +963,15 @@ if (data === 'menu_withdraw') {
 if (data === 'menu_profile') {
   await bot.answerCallbackQuery(query.id);
   return handleProfile(chatId, player);
+}
+
+if (data === 'menu_invite') {
+  await bot.answerCallbackQuery(query.id);
+  const inviteLink = `https://t.me/djbingo_bot?start=${tgId}`;
+  return bot.sendMessage(
+    chatId,
+    `🎁 Invite a friend to DJ Bingo!\n\nShare your personal link:\n${inviteLink}\n\nYou receive 20 Br referral bonus when your friend registers and shares their own contact.`
+  );
 }
   // Deposit method selection
 else if (data.startsWith('deposit_method_')) {
