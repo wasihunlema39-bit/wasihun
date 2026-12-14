@@ -1019,7 +1019,7 @@ else if (data.startsWith('deposit_method_')) {
 } else if (method === 'cbe') {
   bot.sendMessage(
     chatId,
-`💳 CBE Birr አካውንት: \`0910859060\`\n\n` +
+`💳 CBE Birr አካውንት: \`0943310753\`\n\n` +
 `1️⃣ ከላይ ባለው CBE Birr አካውንት ብር ያስገቡ\n\n` +
 `2️⃣ የምትልኩት የገንዘብ መጠን እና እዚህ ላይ እንዲሞላልዎ የምታስገቡት የብር መጠን ተመሳሳይ መሆኑን እርግጠኛ ይሁኑ\n\n` +
 `3️⃣ ብሩን ስትልኩ የከፈላችሁበትን መረጃ የያዘ አጭር የጹሁፍ መልእክት (SMS) ከCBE Birr ይደርሳችኋል\n\n` +
