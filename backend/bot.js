@@ -826,7 +826,7 @@ function showMainMenu(chatId) {
           [{ text: ' Play Now', web_app: { url: WEBAPP_URL } }],
           [{ text: ' Deposit', callback_data: 'menu_deposit' }],
           [{ text: ' Withdraw', callback_data: 'menu_withdraw' }],
-          [{ text: ' Profile', callback_data: 'menu_profile' }],[{ text: '🎁 Invite Friends', callback_data: 'menu_invite' }],
+          [{ text: ' Profile', callback_data: 'menu_profile' }],
         ]
       }
     }
