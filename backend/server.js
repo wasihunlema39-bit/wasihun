@@ -296,10 +296,10 @@ app.post('/api/withdraw', async (req, res) => {
     const playerId = String(telegramId);
     const requestedAmount = Number(amount);
 
-    if (!Number.isFinite(requestedAmount) || requestedAmount < 50) {
+    if (!Number.isFinite(requestedAmount) || requestedAmount < 30) {
       return res.status(400).json({
         success: false,
-        message: 'Minimum withdrawal is 50 Br'
+        message: 'Minimum withdrawal is 30 Br'
       });
     }
 
