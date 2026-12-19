@@ -337,7 +337,7 @@ app.post('/api/withdraw', async (req, res) => {
       return res.status(400).json({
         success: false,
         cancelled: true,
-        message: `Withdrawal request cancelled. You must play at least 4 games before requesting a withdrawal. You have completed ${Math.max(0, Number.isFinite(gamesPlayed) ? gamesPlayed : 0)}/4 games.`,
+        message: 'ገንዘብ ለማውጣት ከመጠየቅዎ በፊት ቢያንስ 4 ጨዋታዎችን መጫወት አለብዎት።',
         gamesPlayed: Math.max(0, Number.isFinite(gamesPlayed) ? gamesPlayed : 0),
         requiredGames: 4
       });
