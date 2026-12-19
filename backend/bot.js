@@ -15,6 +15,7 @@ const WEBAPP_URL = process.env.WEBAPP_URL || 'https://your-miniapp-url.com';
 
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 const BONUS_CHANNEL = '@djBingoo';
+const REFERRAL_SYSTEM_ENABLED = false; // Referral rewards are temporarily locked.
 const ADMIN_ID =
   process.env.ADMIN_ID || 'YOUR_ADMIN_TELEGRAM_ID';
 // ============================================================
@@ -695,10 +696,7 @@ bot.onText(/\/invite/, async (msg) => {
 
   const inviteLink = `https://t.me/djbingo_bot?start=${tgId}`;
 
-  await bot.sendMessage(
-    chatId,
-    `🎁 Invite a friend to DJ Bingo!\n\nShare your personal link:\n${inviteLink}\n\nYou receive 20 Br referral bonus when your friend registers and shares their own contact.`
-  );
+  await bot.sendMessage(chatId, '🔒 The referral system is temporarily disabled.');
 });
 let gameManager = null;
 
@@ -715,10 +713,7 @@ bot.onText(/\/start(?:\s+(.+))?/, async (msg) => {
   const firstName = msg.from.first_name || 'Player';
   const username = msg.from.username || '';
 const startPayload = (msg.text || '').split(/\s+/)[1] || '';
-const inviterId =
-  /^\d+$/.test(startPayload) && startPayload !== tgId
-    ? startPayload
-    : '';
+const inviterId = ''; // Do not register new referrals while the system is locked.
   const contactKeyboard = {
     keyboard: [[
       {
@@ -989,7 +984,7 @@ if (data === 'menu_invite') {
   const inviteLink = `https://t.me/djbingo_bot?start=${tgId}`;
   return bot.sendMessage(
     chatId,
-    `🎁 Invite a friend to DJ Bingo!\n\nShare your personal link:\n${inviteLink}\n\nYou receive 20 Br referral bonus when your friend registers and shares their own contact.`
+    '🔒 The referral system is temporarily disabled.'
   );
 }
   // Deposit method selection
@@ -1158,7 +1153,7 @@ bot.on('message', async (msg) => {
     await playerRef.update({
       phone: msg.contact.phone_number
     });
-        if (player.invitedBy && !player.referralRewardPaid) {
+        if (REFERRAL_SYSTEM_ENABLED && player.invitedBy && !player.referralRewardPaid) {
       const inviterRef = db.ref(`players/${player.invitedBy}`);
 
       const result = await inviterRef.transaction((inviter) => {
