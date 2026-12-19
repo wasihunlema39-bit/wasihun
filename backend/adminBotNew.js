@@ -631,21 +631,22 @@ bot.on('message', async (msg) => {
     `+251${phoneInput}`
   ])];
   const phoneFields = ['phone', 'phoneNumber', 'contact/phone_number'];
-  const snapshots = await Promise.all(
-    phoneFields.flatMap(field =>
-      phoneVariants.map(value =>
-        db.ref('players').orderByChild(field).equalTo(value).once('value')
-      )
-    )
-  );
   const matchedPlayers = new Map();
-  for (const snap of snapshots) {
-    const found = snap.val() || {};
-    for (const [id, player] of Object.entries(found)) {
-      const storedPhone = normalizePhone(
-        player?.phone || player?.phoneNumber || player?.contact?.phone_number
-      );
-      if (storedPhone === phoneInput) matchedPlayers.set(id, player);
+  // Run the indexed lookups one at a time. Keeping many Firebase snapshots
+  // alive concurrently can exceed this service's 512 MB container memory.
+  for (const field of phoneFields) {
+    for (const value of phoneVariants) {
+      const snap = await db.ref('players')
+        .orderByChild(field)
+        .equalTo(value)
+        .once('value');
+      const found = snap.val() || {};
+      for (const [id, player] of Object.entries(found)) {
+        const storedPhone = normalizePhone(
+          player?.phone || player?.phoneNumber || player?.contact?.phone_number
+        );
+        if (storedPhone === phoneInput) matchedPlayers.set(id, player);
+      }
     }
   }
   const matches = [...matchedPlayers.entries()];
