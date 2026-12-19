@@ -1483,10 +1483,10 @@ if (withdrawSessions[chatId]) {
 
   const amount = parseFloat(text);
 
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!Number.isFinite(amount) || amount < 30) {
     await bot.sendMessage(
       chatId,
-      '❌ የተሳሳተ መጠን ነው። እባክዎ የሚያወጡትን መጠን እንደገና ያስገቡ።'
+      '❌ Minimum withdrawal is 30 Br. እባክዎ ቢያንስ 30 ብር ያስገቡ።'
     );
     return;
   }
