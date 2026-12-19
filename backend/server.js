@@ -330,7 +330,16 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    
+    // Withdrawal eligibility: every player must complete at least 4 games.
+    const gamesPlayed = Number(player.gamesPlayed ?? player.games_played ?? 0);
+    if (!Number.isFinite(gamesPlayed) || gamesPlayed < 4) {
+      return res.status(403).json({
+        success: false,
+        message: `You must complete at least 4 games before withdrawing. You have completed ${Math.max(0, gamesPlayed)}/4 games.`,
+        gamesPlayed: Math.max(0, gamesPlayed),
+        requiredGames: 4
+      });
+    }
 
     const currentBalance = Number(player.balance || 0);
 
