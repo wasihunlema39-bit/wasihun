@@ -35,6 +35,19 @@ const playerBroadcastBot = new TelegramBot(
 );
 const sessions = new Map();
 
+// Persist balance workflows so Render restarts cannot erase a pending phone/amount step.
+const balanceSessionsRef = db.ref('adminBotSessions');
+async function saveBalanceSession(userId, session) {
+  await balanceSessionsRef.child(String(userId)).set({ ...session, updatedAt: Date.now() });
+}
+async function getBalanceSession(userId) {
+  const snap = await balanceSessionsRef.child(String(userId)).once('value');
+  return snap.val();
+}
+async function clearBalanceSession(userId) {
+  await balanceSessionsRef.child(String(userId)).remove();
+}
+
 bot.on('polling_error', (err) => {
   console.error('[AdminBotNew polling error]', err.code || err.message);
 });
@@ -384,10 +397,7 @@ async function showStats(chatId, messageId) {
 // ===============================
 
 async function startBalanceAction(chatId, userId, action) {
-  sessions.set(String(userId), {
-    action,
-    step: 'playerId'
-  });
+  await saveBalanceSession(userId, { action, step: 'playerId' });
 
   await bot.sendMessage(
     chatId,
@@ -422,6 +432,7 @@ bot.onText(/^\/start$/, async (msg) => {
   }
 
   sessions.delete(String(msg.from.id));
+  await clearBalanceSession(msg.from.id);
   await showMenu(msg.chat.id);
 });
 
@@ -429,6 +440,7 @@ bot.onText(/^\/cancel$/, async (msg) => {
   if (!isAdmin(msg)) return;
 
   sessions.delete(String(msg.from.id));
+  await clearBalanceSession(msg.from.id);
 
   await bot.sendMessage(
     msg.chat.id,
@@ -493,6 +505,7 @@ if (query.data.startsWith('players_page:')) {
     switch (query.data) {
       case 'home':
         sessions.delete(userId);
+        await clearBalanceSession(userId);
         await showMenu(chatId, messageId);
         break;
 
@@ -542,9 +555,19 @@ bot.on('message', async (msg) => {
   if (!isAdmin(msg)) return;
 
   const userId = String(msg.from.id);
-  const session = sessions.get(userId);
-
-  if (!session) return;
+  let session;
+  try {
+    session = await getBalanceSession(userId);
+  } catch (err) {
+    console.error('[AdminBotNew session read error]', err);
+    await bot.sendMessage(msg.chat.id, '⚠️ Could not load the pending action. Send /start and try again.');
+    return;
+  }
+  if (!session) session = sessions.get(userId);
+  if (!session) {
+    await bot.sendMessage(msg.chat.id, 'No pending action. Send /start, then choose Add Balance or Remove Balance.');
+    return;
+  }
 
   try {
     // BROADCAST MESSAGE
@@ -588,15 +611,6 @@ bot.on('message', async (msg) => {
     // ADD / REMOVE BALANCE
     if (session.action === 'add' || session.action === 'remove') {
       if (session.step === 'playerId') {
-  const normalizePhone = (phone) => {
-    let digits = String(phone || '').replace(/\D/g, '');
-
-    if (digits.startsWith('251')) digits = digits.slice(3);
-    if (digits.startsWith('0')) digits = digits.slice(1);
-
-    return digits;
-  };
-
   const phoneInput = normalizePhone(msg.text);
 
   if (!phoneInput || phoneInput.length < 9) {
@@ -607,12 +621,14 @@ bot.on('message', async (msg) => {
     return;
   }
 
+  console.info('[AdminBotNew] Looking up player by phone', { adminId: userId, digits: phoneInput.length });
   const snapshot = await db.ref('players').once('value');
   const players = snapshot.val() || {};
 
-  const matches = Object.entries(players).filter(([id, player]) =>
-    normalizePhone(player.phone) === phoneInput
-  );
+  const matches = Object.entries(players).filter(([id, player]) => {
+    const storedPhone = normalizePhone(player?.phone || player?.phoneNumber || player?.contact?.phone_number);
+    return storedPhone === phoneInput;
+  });
 
   if (matches.length === 0) {
     await bot.sendMessage(
@@ -625,7 +641,7 @@ bot.on('message', async (msg) => {
   if (matches.length > 1) {
     await bot.sendMessage(
       msg.chat.id,
-      'Multiple players have this phone number. Please use their Telegram ID.'
+      'More than one player has this phone number. No balance was changed. Please resolve the duplicate player records first.'
     );
     return;
   }
@@ -634,7 +650,7 @@ bot.on('message', async (msg) => {
 
   session.playerId = playerId;
   session.step = 'amount';
-  sessions.set(userId, session);
+  await saveBalanceSession(userId, session);
 
   await bot.sendMessage(
     msg.chat.id,
@@ -684,6 +700,7 @@ const result = await balanceRef.transaction((current) => {
 if (!result.committed) {
   const currentBalance = Number(result.snapshot.val() || 0);
 
+  await clearBalanceSession(userId);
   sessions.delete(userId);
 
   await bot.sendMessage(
@@ -714,6 +731,7 @@ if (!result.committed) {
     adminId: ADMIN_ID
   });
 
+  await clearBalanceSession(userId);
   sessions.delete(userId);
 
   await bot.sendMessage(
@@ -728,6 +746,7 @@ if (!result.committed) {
   } catch (err) {
     console.error('[AdminBotNew message error]', err);
     sessions.delete(userId);
+    await clearBalanceSession(userId).catch(() => {});
 
     await bot.sendMessage(
       msg.chat.id,
