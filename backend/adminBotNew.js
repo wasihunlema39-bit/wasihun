@@ -622,13 +622,33 @@ bot.on('message', async (msg) => {
   }
 
   console.info('[AdminBotNew] Looking up player by phone', { adminId: userId, digits: phoneInput.length });
-  const snapshot = await db.ref('players').once('value');
-  const players = snapshot.val() || {};
-
-  const matches = Object.entries(players).filter(([id, player]) => {
-    const storedPhone = normalizePhone(player?.phone || player?.phoneNumber || player?.contact?.phone_number);
-    return storedPhone === phoneInput;
-  });
+  // Query only matching phone records. Do not download the entire players
+  // collection: that can exhaust the small Render instance's Node.js heap.
+  const phoneVariants = [...new Set([
+    phoneInput,
+    `0${phoneInput}`,
+    `251${phoneInput}`,
+    `+251${phoneInput}`
+  ])];
+  const phoneFields = ['phone', 'phoneNumber', 'contact/phone_number'];
+  const snapshots = await Promise.all(
+    phoneFields.flatMap(field =>
+      phoneVariants.map(value =>
+        db.ref('players').orderByChild(field).equalTo(value).once('value')
+      )
+    )
+  );
+  const matchedPlayers = new Map();
+  for (const snap of snapshots) {
+    const found = snap.val() || {};
+    for (const [id, player] of Object.entries(found)) {
+      const storedPhone = normalizePhone(
+        player?.phone || player?.phoneNumber || player?.contact?.phone_number
+      );
+      if (storedPhone === phoneInput) matchedPlayers.set(id, player);
+    }
+  }
+  const matches = [...matchedPlayers.entries()];
 
   if (matches.length === 0) {
     await bot.sendMessage(
