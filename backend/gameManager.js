@@ -306,6 +306,7 @@ reset() {
   this._drawTimer       = null;
   this._gameStartTime   = null;
   this._simulatorScheduleKey = null;
+  this._completedGamesCounted = false;
 }
 
 // Public snapshot for API
@@ -1159,6 +1160,20 @@ room.winner = {
   amount: winAmt,
 };
     room.status = 'winner';
+
+    // Count one completed game for every player who remained in the game.
+    // This runs once per round and stores the authoritative count in Firebase.
+    if (this.db && !room._completedGamesCounted) {
+      room._completedGamesCounted = true;
+      await Promise.all(room.players.map(async participant => {
+        const gamesPlayedRef = this.db.ref(
+          `players/${participant.id}/gamesPlayed`
+        );
+        await gamesPlayedRef.transaction(current =>
+          Number(current || 0) + 1
+        );
+      }));
+    }
 
 
 // ALWAYS schedule reset immediately
