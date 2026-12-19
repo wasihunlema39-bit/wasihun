@@ -1056,7 +1056,6 @@ else if (data === 'withdraw_source_main') {
       reply_markup: {
         inline_keyboard: [
           [{ text: '📱 Telebirr', callback_data: 'withdraw_method_telebirr' }],
-          [{ text: '🏦 CBE Birr', callback_data: 'withdraw_method_cbe' }],
           [{ text: '💚 M-Pesa', callback_data: 'withdraw_method_mpesa' }]
         ]
       }
@@ -1232,7 +1231,6 @@ if (depositSessions[chatId] && depositSessions[chatId].step === 'amount') {
       reply_markup: {
         inline_keyboard: [
   [{ text: '📱 Telebirr', callback_data: 'deposit_method_telebirr' }],
-  [{ text: '🏦 CBE Birr', callback_data: 'deposit_method_cbe' }],
   [{ text: '💚 M-Pesa', callback_data: 'deposit_method_mpesa' }],
   [{ text: '🔙 Back', callback_data: 'back_to_menu' }]
 ]
