@@ -744,7 +744,7 @@ const inviterId =
         username: username,
             invitedBy: inviterId,
         phone: '',
-        balance: 20,
+        balance: 10,
         games_played: 0,
         games_won: 0,
         registration_date: new Date().toISOString()
@@ -756,7 +756,7 @@ const inviterId =
         await bot.sendPhoto(chatId, welcomePhoto, {
           caption:
             `👑 *እንኳን ደህና መጡ, ${firstName}!* \n\n` +
-            `🎁 *20 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
+            `🎁 *10 ብር ቦነስ ተሰጥቶዎታል!* \n\n` +
             `📲 *ምዝገባዎን ለመጨረስ ስልክ ቁጥርዎን ያጋሩ።*`,
           parse_mode: 'Markdown'
         });
@@ -766,7 +766,7 @@ const inviterId =
         await bot.sendMessage(
           chatId,
           `👑 Welcome to DJ BINGO, ${firstName}!\n\n` +
-          `🎁 You received 20 Br bonus!\n\n` +
+          `🎁 You received 10 Br bonus!\n\n` +
           `📱 Share your phone number to continue.`
         );
       }
