@@ -100,8 +100,43 @@ async function showMenu(chatId, messageId) {
   await bot.sendMessage(chatId, text, { reply_markup: mainKeyboard() });
 }
 
+let pollingRecoveryInProgress = false;
+let pollingRetryDelay = 15000;
+
 bot.on('polling_error', error => {
-  console.error('[AdminBalanceBot polling error]', error.code || error.message);
+  const message = String(error && error.message || '');
+  console.error('[AdminBalanceBot polling error]', error.code || message);
+
+  // Telegram allows only one getUpdates poller per bot token.
+  // During a rolling deploy, the old instance may briefly overlap the new one.
+  if (error && error.code === 'ETELEGRAM' && /409 Conflict/.test(message)) {
+    if (pollingRecoveryInProgress) return;
+    pollingRecoveryInProgress = true;
+
+    bot.stopPolling()
+      .catch(stopError => {
+        console.error('[AdminBalanceBot stop after 409]', stopError.message);
+      })
+      .finally(() => {
+        const delay = pollingRetryDelay;
+        pollingRetryDelay = Math.min(pollingRetryDelay * 2, 60000);
+        console.warn(`[AdminBalanceBot] Telegram poll conflict; retrying in ${delay / 1000}s.`);
+
+        const retryTimer = setTimeout(async () => {
+          try {
+            await bot.startPolling();
+            pollingRetryDelay = 15000;
+            console.log('[AdminBalanceBot] Polling recovered.');
+          } catch (startError) {
+            console.error('[AdminBalanceBot polling restart failed]', startError.message);
+          } finally {
+            pollingRecoveryInProgress = false;
+          }
+        }, delay);
+
+        if (typeof retryTimer.unref === 'function') retryTimer.unref();
+      });
+  }
 });
 
 bot.onText(/^\/start$/, async msg => {
