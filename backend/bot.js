@@ -2501,7 +2501,7 @@ setInterval(async () => {
   // Send only at 1:00 PM and 4:32 PM Ethiopia time.
   const isPromoTime =
     (now.hour === 13 && now.minute === 0) ||
-    (now.hour === 16 && now.minute === 32);
+    (now.hour === 17 && now.minute === 30);
   if (!isPromoTime) return;
 
   const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
@@ -2547,7 +2547,7 @@ setInterval(async () => {
         if (!player) continue;
 
         const chatId = String(player.telegram_id || playerId);
-        if (!/^\\d+$/.test(chatId)) continue;
+        if (!/^\d+$/.test(chatId)) continue;
 
         try {
           // Plain text preserves the exact approved message without old formatting.
