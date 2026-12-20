@@ -2493,48 +2493,83 @@ const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                    
 🔥 DJ BINGO – PLAY, WIN & EARN! 🔥`;
 
 let lastPromoSlot = '';
+let promoBroadcastRunning = false;
 
 setInterval(async () => {
+  const now = getEthiopiaTimeParts();
+
+  // Send only at 1:00 PM and 4:32 PM Ethiopia time.
+  const isPromoTime =
+    (now.hour === 13 && now.minute === 0) ||
+    (now.hour === 16 && now.minute === 32);
+  if (!isPromoTime) return;
+
+  const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+  const promoSlot = `${today}-${String(now.hour).padStart(2, '0')}-${String(now.minute).padStart(2, '0')}`;
+
+  // Prevent overlapping runs and duplicate sends during the same scheduled minute.
+  if (lastPromoSlot === promoSlot || promoBroadcastRunning) return;
+  promoBroadcastRunning = true;
+
+  let sent = 0;
+  let failed = 0;
+
   try {
-    const now = getEthiopiaTimeParts();
+    console.log(`📢 DJ BINGO broadcast starting for ${promoSlot} EAT`);
 
-    // Send only at 1:00 PM and 4:32 PM Ethiopia time.
-    const isPromoTime =
-      (now.hour === 13 && now.minute === 0) ||
-      (now.hour === 16 && now.minute === 32);
-    if (!isPromoTime) return;
+    // Read players in small key-ordered pages to avoid loading the full
+    // Firebase players database into the Node.js memory heap.
+    const pageSize = 100;
+    let lastPlayerKey = null;
+    let hasMore = true;
 
-    const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
-    const promoSlot = `${today}-${String(now.hour).padStart(2, '0')}-${String(now.minute).padStart(2, '0')}`;
-
-    // Prevent duplicate sends during the same scheduled minute.
-    if (lastPromoSlot === promoSlot) return;
-
-    const playersSnapshot = await db.ref('players').once('value');
-    const players = playersSnapshot.val() || {};
-    let sent = 0;
-    let failed = 0;
-
-    for (const [playerId, player] of Object.entries(players)) {
-      if (!player) continue;
-      const chatId = String(player.telegram_id || playerId);
-      if (!/^\d+$/.test(chatId)) continue;
-
-      try {
-        // Plain text preserves the exact approved message without old formatting.
-        await bot.sendMessage(chatId, promoMessage);
-        sent++;
-      } catch (error) {
-        failed++;
-        console.error(`❌ Broadcast failed for player ${chatId}:`, error.message);
+    while (hasMore) {
+      let playersQuery = db.ref('players').orderByKey();
+      if (lastPlayerKey !== null) {
+        playersQuery = playersQuery.startAt(lastPlayerKey).limitToFirst(pageSize + 1);
+      } else {
+        playersQuery = playersQuery.limitToFirst(pageSize);
       }
+
+      const playersSnapshot = await playersQuery.once('value');
+      const page = playersSnapshot.val() || {};
+      let entries = Object.entries(page);
+
+      // startAt is inclusive; skip the last key from the previous page.
+      if (lastPlayerKey !== null && entries.length > 0 && entries[0][0] === lastPlayerKey) {
+        entries.shift();
+      }
+
+      if (entries.length === 0) break;
+
+      for (const [playerId, player] of entries) {
+        lastPlayerKey = playerId;
+        if (!player) continue;
+
+        const chatId = String(player.telegram_id || playerId);
+        if (!/^\\d+$/.test(chatId)) continue;
+
+        try {
+          // Plain text preserves the exact approved message without old formatting.
+          await bot.sendMessage(chatId, promoMessage);
+          sent++;
+          // Stay below Telegram's normal per-bot broadcast rate.
+          await new Promise(resolve => setTimeout(resolve, 50));
+        } catch (error) {
+          failed++;
+          console.error(`❌ Broadcast failed for player ${chatId}:`, error.message);
+        }
+      }
+
+      hasMore = entries.length === pageSize;
     }
 
-    // Mark this slot complete after attempting all registered players.
     lastPromoSlot = promoSlot;
     console.log(`📢 DJ BINGO broadcast ${now.hour}:${String(now.minute).padStart(2, '0')} EAT completed. Sent: ${sent}, failed: ${failed}`);
   } catch (error) {
     console.error('❌ DJ BINGO promotional broadcast error:', error);
+  } finally {
+    promoBroadcastRunning = false;
   }
 }, 30 * 1000);
 
