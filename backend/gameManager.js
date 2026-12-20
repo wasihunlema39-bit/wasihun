@@ -661,12 +661,13 @@ async addSimulatedPlayers(roomId = '5br') {
 
   if (room.status !== 'waiting') return;
 
-  const schedule = getRoomSimulatorSchedule(roomId);
+  // 20 Br: add exactly one simulator in every new game, at any hour.
+  // Room.reset() clears _simulatorScheduleKey, so this runs once per game.
+  const schedule = roomId === '20br'
+    ? { start: 'always', end: 'always', counts: [1] }
+    : getRoomSimulatorSchedule(roomId);
 
-  // 20 Br remains on the old system
-  if (!schedule) {
-  return;
-}
+  if (!schedule) return;
 
   // No simulators scheduled at this time
   if (schedule.counts.length === 0) {
