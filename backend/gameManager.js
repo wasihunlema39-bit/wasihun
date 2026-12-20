@@ -154,24 +154,24 @@ const SIMULATED_PLAYERS = [
 
 const SIMULATOR_SCHEDULES = {
 '5br': [
-  { start: '09:15', end: '09:20', counts: [8, 10, 11] },
-  { start: '09:20', end: '11:25', counts: [12, 13, 14, 15] },
-  { start: '11:25', end: '16:40', counts: [27, 28, 29] },
-  { start: '16:40', end: '23:45', counts: [ 38, 39, 40] },
-  { start: '23:45', end: '01:03', counts: [15, 16, 17] },
+  { start: '09:15', end: '09:20', counts: [3, 4, 5] },
+  { start: '09:20', end: '11:25', counts: [3, 4, 5, 6] },
+  { start: '11:25', end: '16:40', counts: [5, 6, 7] },
+  { start: '16:40', end: '23:45', counts: [8, 9, 10] },
+  { start: '23:45', end: '01:03', counts: [8, 9, 10] },
   { start: '01:03', end: '09:15', counts: [1] }
 ],
 
 '10br': [
-  { start: '11:11', end: '11:16', counts: [8, 10, 11] },
-  { start: '11:16', end: '12:21', counts: [8, 10, 11] },
-  { start: '12:21', end: '14:36', counts: [12, 13, 14] },
-  { start: '14:36', end: '01:41', counts: [27, 28, 29, 30] },
-  { start: '01:41', end: '11:11', counts: [0] }
+  { start: '11:11', end: '11:16', counts: [2, 3, 5] },
+  { start: '11:16', end: '12:21', counts: [3, 4, 5] },
+  { start: '12:21', end: '14:36', counts: [4, 5, 6] },
+  { start: '14:36', end: '01:41', counts: [5, 6, 7, 8] },
+  { start: '01:41', end: '11:11', counts: [1] }
 ],
 
 '20br': [
-  { start: '18:45', end: '0:44', counts: [9, 10, 11] }
+  { start: '18:45', end: '0:44', counts: [1, 2, 3] }
 ]
 };
 
