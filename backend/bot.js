@@ -2462,7 +2462,7 @@ https://t.me/DjBingo_bot
 }, 30 * 1000);
 // ============================================================
 // DJ BINGO PROMOTIONAL BROADCAST
-// 7:00 AM + 10:00 AM ETHIOPIA TIME
+// 7:00 AM + 10:20 AM ETHIOPIA TIME
 // Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
@@ -2492,24 +2492,23 @@ const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                    
 
 🔥 DJ BINGO – PLAY, WIN & EARN! 🔥`;
 
-let lastPromoDate = '';
-let lastPromoHour = null;
+let lastPromoSlot = '';
 
 setInterval(async () => {
   try {
     const now = getEthiopiaTimeParts();
 
-    // Send only at 7:00 AM and 10:00 AM Ethiopia time.
-    if (now.minute !== 0 || (now.hour !== 7 && now.hour !== 10)) {
-      return;
-    }
+    // Send only at 7:00 AM and 10:20 AM Ethiopia time.
+    const isPromoTime =
+      (now.hour === 7 && now.minute === 0) ||
+      (now.hour === 10 && now.minute === 20);
+    if (!isPromoTime) return;
 
     const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+    const promoSlot = `${today}-${String(now.hour).padStart(2, '0')}-${String(now.minute).padStart(2, '0')}`;
 
-    // Prevent duplicate sends during the same scheduled hour.
-    if (lastPromoDate === today && lastPromoHour === now.hour) {
-      return;
-    }
+    // Prevent duplicate sends during the same scheduled minute.
+    if (lastPromoSlot === promoSlot) return;
 
     const playersSnapshot = await db.ref('players').once('value');
     const players = playersSnapshot.val() || {};
@@ -2532,9 +2531,8 @@ setInterval(async () => {
     }
 
     // Mark this slot complete after attempting all registered players.
-    lastPromoDate = today;
-    lastPromoHour = now.hour;
-    console.log(`📢 DJ BINGO broadcast ${now.hour}:00 EAT completed. Sent: ${sent}, failed: ${failed}`);
+    lastPromoSlot = promoSlot;
+    console.log(`📢 DJ BINGO broadcast ${now.hour}:${String(now.minute).padStart(2, '0')} EAT completed. Sent: ${sent}, failed: ${failed}`);
   } catch (error) {
     console.error('❌ DJ BINGO promotional broadcast error:', error);
   }
