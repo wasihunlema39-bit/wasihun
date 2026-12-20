@@ -2461,137 +2461,83 @@ https://t.me/DjBingo_bot
 
 }, 30 * 1000);
 // ============================================================
-// DAILY PROMOTIONAL ANNOUNCEMENT
-// 2:00 PM + 8:00 PM ETHIOPIA TIME
+// DJ BINGO PROMOTIONAL BROADCAST
+// 7:00 AM + 10:00 AM ETHIOPIA TIME
+// Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
-const PROMO_CHANNELS = [
-  '@DjBingoo',
-  '@ethiotictok',
-  '@Djcrypto',
-  '@Djsportnews',
-  '@ethiohotenew',
-  '@yareddish'
-];
+const promoMessage = `👑✨ <b>DJ BINGO ይለያል!</b> ✨👑                                 🔥                                      🔥
 
-const promoMessage = `
-🏆 Dj BINGO — DAILY BONUS 🏆
-🎱 ይጫወቱ • ያሸንፉ • ይሸለሙ! 🎱
-━━━━━━━━━━━━━━━━━━
-🌟 የዕለታዊ ቦነስ ተሸላሚዎች 🌟
-🥇 1ኛ ደረጃ — Player 1 💰 500 ብር
-🥈 2ኛ ደረጃ — Player 2 💰 250 ብር
-🥉 3ኛ ደረጃ — Player 3 💰 100 ብር
-🎉 🎉
-🔥 ብዙ ይጫወቱ
-🏆 ብዙ ያሸንፉ
-💰 ብዙ ይሸለሙ!
-━━━━━━━━━━━━━━━━━━
-🎁 15 ብር የመጫወቻ ቦነስ ያግኙ!
-━━━━━━━━━━━━━━━━━━
-👉 አሁኑኑ ይጫወቱ:
-https://t.me/@DjBingo_bot
+🇪🇹 <b>WELCOME TO DJ BINGO!</b> 🎉
 
-📢 ለተጨማሪ መረጃ የእኛን Telegram Channel ይቀላቀሉ! 👇
+🎁 <b>20 ብር – የእንኳን ደህና መጡ ቦነስ!</b>
 
-👉 https://t.me/DjBingoo
+🏆 እለታዊ ሽልማቶች
 
-❤️ Dj Bingo — መልካም ጨዋታ!
-`;
+🥇 ሳምንታዊ ሽልማቶች
+
+🎁 የተለያዩ ቦነሶች
+
+💸 አስተማማኝ ዊዝድራው
+
+🎮 PLAY BINGO &amp; HAVE FUN!
+
+🏆 WIN EXCITING PRIZES!
+
+👥 INVITE YOUR FRIENDS!
+
+🚀 <b>JOIN DJ BINGO NOW!</b>
+
+👉 https://t.me/djbingo_bot
+
+🔥 <b>DJ BINGO – PLAY, WIN &amp; EARN!</b> 🔥`;
+
 let lastPromoDate = '';
 let lastPromoHour = null;
 
 setInterval(async () => {
-
   try {
-
     const now = getEthiopiaTimeParts();
 
-    // Only 2:00 PM or 8:00 PM
-    if (
-      now.minute !== 0 ||
-      (now.hour !== 14 && now.hour !== 20)
-    ) {
+    // Send only at 7:00 AM and 10:00 AM Ethiopia time.
+    if (now.minute !== 0 || (now.hour !== 7 && now.hour !== 10)) {
       return;
     }
 
-    const today =
-      `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
+    const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
 
-    // Prevent duplicate posts during the same hour
-    if (
-      lastPromoDate === today &&
-      lastPromoHour === now.hour
-    ) {
+    // Prevent duplicate sends during the same scheduled hour.
+    if (lastPromoDate === today && lastPromoHour === now.hour) {
       return;
     }
 
-    console.log(
-      `📢 Sending promotional announcement at ${now.hour}:00`
-    );
+    const playersSnapshot = await db.ref('players').once('value');
+    const players = playersSnapshot.val() || {};
+    let sent = 0;
+    let failed = 0;
 
-    // --------------------------------------------------------
-    // POST TO CHANNEL
-    // --------------------------------------------------------
-
-    for (const channel of PROMO_CHANNELS) {
-  try {
-    await bot.sendPhoto(
-  channel,
-  PROMOTION_IMAGE,
-  {
-    caption: promoMessage
-  }
-);
-  } catch (error) {
-    console.error(`❌ Could not post to ${channel}:`, error.message);
-  }
-}
-
-    console.log('✅ Promo posted to channel');
-
-    // --------------------------------------------------------
-    // SEND TO BOT USERS
-    // --------------------------------------------------------
-
-    for (const chatId of Object.keys(broadcastUsers)) {
+    for (const [playerId, player] of Object.entries(players)) {
+      if (!player) continue;
+      const chatId = String(player.telegram_id || playerId);
+      if (!/^\\d+$/.test(chatId)) continue;
 
       try {
-
-        await bot.sendPhoto(
-  chatId,
-  PROMOTION_IMAGE,
-  {
-    caption: promoMessage
-  }
-);
-
+        await bot.sendMessage(chatId, promoMessage, { parse_mode: 'HTML' });
+        sent++;
       } catch (error) {
-
-        console.error(
-          `❌ Could not send promo to ${chatId}:`,
-          error.message
-        );
-
+        failed++;
+        console.error(`❌ Broadcast failed for player ${chatId}:`, error.message);
       }
-
     }
 
+    // Mark this slot complete after attempting all registered players.
     lastPromoDate = today;
     lastPromoHour = now.hour;
-
-    console.log('✅ Promo broadcast completed');
-
+    console.log(`📢 DJ BINGO broadcast ${now.hour}:00 EAT completed. Sent: ${sent}, failed: ${failed}`);
   } catch (error) {
-
-    console.error(
-      '❌ PROMO BROADCAST ERROR:',
-      error
-    );
-
+    console.error('❌ DJ BINGO promotional broadcast error:', error);
   }
-
-  }, 30 * 1000);
+}, 30 * 1000);
 
 
 // ============================================================
