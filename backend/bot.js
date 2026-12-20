@@ -2462,7 +2462,7 @@ https://t.me/DjBingo_bot
 }, 30 * 1000);
 // ============================================================
 // DJ BINGO PROMOTIONAL BROADCAST
-// 1:00 AM + 4:25 AM ETHIOPIA TIME
+// 1:00 PM + 4:32 PM ETHIOPIA TIME
 // Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
@@ -2498,10 +2498,10 @@ setInterval(async () => {
   try {
     const now = getEthiopiaTimeParts();
 
-    // Send only at 1:00 AM and 4:25 AM Ethiopia time.
+    // Send only at 1:00 PM and 4:32 PM Ethiopia time.
     const isPromoTime =
-      (now.hour === 1 && now.minute === 0) ||
-      (now.hour === 4 && now.minute === 25);
+      (now.hour === 13 && now.minute === 0) ||
+      (now.hour === 16 && now.minute === 32);
     if (!isPromoTime) return;
 
     const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
