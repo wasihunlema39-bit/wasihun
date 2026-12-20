@@ -2466,11 +2466,11 @@ https://t.me/DjBingo_bot
 // Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
-const promoMessage = `👑✨ <b>DJ BINGO ይለያል!</b> ✨👑                                 🔥                                      🔥
+const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                                 🔥                                      🔥
 
-🇪🇹 <b>WELCOME TO DJ BINGO!</b> 🎉
+🇪🇹 WELCOME TO DJ BINGO! 🎉
 
-🎁 <b>20 ብር – የእንኳን ደህና መጡ ቦነስ!</b>
+🎁 20 ብር – የእንኳን ደህና መጡ ቦነስ!
 
 🏆 እለታዊ ሽልማቶች
 
@@ -2480,17 +2480,17 @@ const promoMessage = `👑✨ <b>DJ BINGO ይለያል!</b> ✨👑             
 
 💸 አስተማማኝ ዊዝድራው
 
-🎮 PLAY BINGO &amp; HAVE FUN!
+🎮 PLAY BINGO & HAVE FUN!
 
 🏆 WIN EXCITING PRIZES!
 
 👥 INVITE YOUR FRIENDS!
 
-🚀 <b>JOIN DJ BINGO NOW!</b>
+🚀 JOIN DJ BINGO NOW!
 
 👉 https://t.me/djbingo_bot
 
-🔥 <b>DJ BINGO – PLAY, WIN &amp; EARN!</b> 🔥`;
+🔥 DJ BINGO – PLAY, WIN & EARN! 🔥`;
 
 let lastPromoDate = '';
 let lastPromoHour = null;
@@ -2519,10 +2519,11 @@ setInterval(async () => {
     for (const [playerId, player] of Object.entries(players)) {
       if (!player) continue;
       const chatId = String(player.telegram_id || playerId);
-      if (!/^\\d+$/.test(chatId)) continue;
+      if (!/^\d+$/.test(chatId)) continue;
 
       try {
-        await bot.sendMessage(chatId, promoMessage, { parse_mode: 'HTML' });
+        // Plain text preserves the exact approved message without old formatting.
+        await bot.sendMessage(chatId, promoMessage);
         sent++;
       } catch (error) {
         failed++;
@@ -2540,7 +2541,6 @@ setInterval(async () => {
 }, 30 * 1000);
 
 
-// ============================================================
 // WITHDRAWAL APOLOGY BROADCAST
 // SENDS ONLY 2 TIMES: 10:00 AM AND 10:00 PM ETHIOPIA TIME
 // ============================================================
