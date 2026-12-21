@@ -2468,9 +2468,7 @@ https://t.me/DjBingo_bot
 
 const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                                 🔥                                      🔥
 
-🇪🇹 WELCOME TO DJ BINGO! 🎉
-
-🎁 0 ብር – የእንኳን ደህና መጡ ቦነስ!
+🇪🇹 WELCOME TO DJ BINGo
 
 🏆 እለታዊ ሽልማቶች
 
@@ -2501,7 +2499,7 @@ setInterval(async () => {
   // Send only at 1:00 PM and 4:32 PM Ethiopia time.
   const isPromoTime =
     (now.hour === 13 && now.minute === 0) ||
-    (now.hour === 17 && now.minute === 30);
+    (now.hour === 16 && now.minute === 32);
   if (!isPromoTime) return;
 
   const today = `${now.year}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`;
