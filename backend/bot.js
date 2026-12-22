@@ -1829,122 +1829,112 @@ balanceDeducted: true,
 if (transferSessions[chatId]) {
   const session = transferSessions[chatId];
 
-  // Step 1: Phone number
+  // Step 1: Find recipient by indexed phone lookups. Do not load
+  // the entire players collection into memory (it can cause OOM).
   if (session.step === 'phone') {
-    const phone = text.trim();
+    const enteredDigits = String(text || '').replace(/\\D/g, '');
+    let canonicalPhone = enteredDigits;
+    if (canonicalPhone.startsWith('251')) canonicalPhone = canonicalPhone.slice(3);
+    if (canonicalPhone.startsWith('0')) canonicalPhone = canonicalPhone.slice(1);
 
-    const playersSnapshot = await db.ref('players').once('value');
-    const players = playersSnapshot.val() || {};
-
-    let recipientId = null;
-    let recipient = null;
-
-    for (const [id, p] of Object.entries(players)) {
-      if (!p) continue;
-
-      const normalizePhone = (number) => {
-  let phone = String(number || '').replace(/\D/g, '');
-
-  if (phone.startsWith('251')) {
-    phone = phone.slice(3);
-  }
-
-  if (phone.startsWith('0')) {
-    phone = phone.slice(1);
-  }
-
-  return phone;
-};
-
-const savedPhone = normalizePhone(p.phone);
-const enteredPhone = normalizePhone(phone);
-
-if (savedPhone === enteredPhone) {
-  recipientId = id;
-  recipient = p;
-  break;
-}
-    }
-
-    if (!recipient) {
-      bot.sendMessage(
-        chatId,
-        '❌ No player was found with this phone number.'
-      );
+    if (!/^\\d{9}$/.test(canonicalPhone)) {
+      await bot.sendMessage(chatId, '❌ Invalid phone number. Enter a valid Ethiopian mobile number.');
       return;
     }
 
-    if (recipientId === tgId) {
-      bot.sendMessage(
-        chatId,
-        '❌ You cannot transfer money to yourself.'
-      );
+    const candidates = [...new Set([
+      canonicalPhone,
+      '0' + canonicalPhone,
+      '251' + canonicalPhone,
+      '+251' + canonicalPhone
+    ])];
+    const matches = new Map();
+
+    try {
+      for (const candidate of candidates) {
+        const result = await db.ref('players')
+          .orderByChild('phone')
+          .equalTo(candidate)
+          .limitToFirst(2)
+          .once('value');
+        result.forEach(child => {
+          if (child.key && child.val()) matches.set(child.key, child.val());
+        });
+        if (matches.size > 1) break;
+      }
+    } catch (error) {
+      console.error('❌ Transfer phone lookup error:', error);
+      await bot.sendMessage(chatId, '⚠️ Could not check that number right now. Please try again.');
       return;
     }
 
-    session.recipientId = recipientId;
+    if (matches.size === 0) {
+      await bot.sendMessage(chatId, '❌ No player was found with this phone number. Try again or send /cancel.');
+      return;
+    }
+    if (matches.size > 1) {
+      await bot.sendMessage(chatId, '⚠️ More than one player has this phone number. Please contact support. No transfer was made.');
+      return;
+    }
+
+    const [recipientId, recipient] = matches.entries().next().value;
+    if (String(recipientId) === String(tgId)) {
+      await bot.sendMessage(chatId, '❌ You cannot transfer money to yourself.');
+      return;
+    }
+
+    session.recipientId = String(recipientId);
     session.recipient = recipient;
     session.step = 'amount';
 
-    bot.sendMessage(
+    await bot.sendMessage(
       chatId,
-      `Recipient: ${recipient.first_name || 'Player'}\n\n` +
-      `Enter the amount to transfer:`
+      `Recipient: ${recipient.first_name || recipient.firstName || 'Player'}\\n\\nEnter the amount to transfer:`
     );
-
     return;
   }
 
-  // Step 2: Amount
+  // Step 2: Validate amount against a fresh sender balance.
   if (session.step === 'amount') {
-    const amount = Number(text);
+    const amount = Number(String(text || '').trim());
 
     if (!Number.isFinite(amount) || amount < 10) {
-      bot.sendMessage(
-        chatId,
-        '❌ Invalid amount. Enter the amount again:'
-      );
+      await bot.sendMessage(chatId, '❌ Invalid amount. Minimum transfer is 10 Br. Enter the amount again:');
       return;
     }
 
-    const balance = Number(player.balance || 0);
+    const senderSnapshot = await db.ref(`players/${tgId}`).once('value');
+    const freshSender = senderSnapshot.val();
+    if (!freshSender) {
+      delete transferSessions[chatId];
+      await bot.sendMessage(chatId, '❌ Your player account was not found. Please /start again.');
+      return;
+    }
 
+    const balance = Number(freshSender.balance || 0);
     if (amount > balance) {
-      bot.sendMessage(
-        chatId,
-        `❌ Insufficient balance.\n\nYour balance: ${balance} Br`
-      );
+      await bot.sendMessage(chatId, `❌ Insufficient balance.\\n\\nYour balance: ${balance.toFixed(2)} Br`);
       return;
     }
 
     session.amount = amount;
     session.step = 'confirm';
 
-    bot.sendMessage(
+    await bot.sendMessage(
       chatId,
-      `Transfer Confirmation\n\n` +
-      `To: ${session.recipient.first_name || 'Player'}\n` +
-      `Phone: ${session.recipient.phone}\n` +
-      `Amount: ${amount} Br\n\n` +
-      `Confirm this transfer?`,
+      `Transfer Confirmation\\n\\n` +
+      `To: ${session.recipient.first_name || session.recipient.firstName || 'Player'}\\n` +
+      `Phone: ${session.recipient.phone || 'N/A'}\\n` +
+      `Amount: ${amount} Br\\n\\nConfirm this transfer?`,
       {
         reply_markup: {
-          inline_keyboard: [
-            [
-              {
-                text: 'Confirm',
-                callback_data: 'transfer_confirm'
-              },
-              {
-                text: 'Cancel',
-                callback_data: 'transfer_cancel'
-              }
-            ]
-          ]
+          inline_keyboard: [[
+            { text: 'Confirm', callback_data: 'transfer_confirm' },
+            { text: 'Cancel', callback_data: 'transfer_cancel' }
+          ]]
         }
       }
     );
-
     return;
   }
 }
