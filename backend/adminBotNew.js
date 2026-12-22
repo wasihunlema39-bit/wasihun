@@ -307,6 +307,7 @@ bot.on('message', async msg => {
   const chatId = msg.chat.id;
 
   try {
+    console.log('[AdminBalanceBot] Admin text received', { chatId, step: 'checking-session' });
     const session = await getSession(adminId);
     if (!session || String(session.chatId) !== String(chatId)) {
       await bot.sendMessage(chatId, 'No pending action. Send /start and choose Add or Remove Balance.');
@@ -314,7 +315,16 @@ bot.on('message', async msg => {
     }
 
     if (session.step === 'phone') {
-      const found = await findPlayerByPhone(msg.text.trim());
+      // Acknowledge immediately so the admin knows the phone message reached this handler.
+      await bot.sendMessage(chatId, '🔎 Checking the registered phone number...');
+      let found;
+      try {
+        found = await findPlayerByPhone(msg.text.trim());
+      } catch (lookupError) {
+        console.error('[AdminBalanceBot phone lookup error]', lookupError);
+        await bot.sendMessage(chatId, '⚠️ Could not check the player right now. Your Add Balance request is still open. Please send the phone number again.');
+        return;
+      }
       if (found.error === 'invalid') {
         await bot.sendMessage(chatId, 'Invalid phone number. Send the registered Ethiopian phone number.');
         return;
@@ -330,6 +340,10 @@ bot.on('message', async msg => {
 
       const player = found.player;
       const currentBalance = Number(player.balance || 0);
+      if (!Number.isFinite(currentBalance) || currentBalance < 0) {
+        await bot.sendMessage(chatId, '⚠️ The player balance is invalid. No balance was changed. Please contact support.');
+        return;
+      }
       await saveSession(adminId, {
         ...session,
         step: 'amount',
