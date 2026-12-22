@@ -183,8 +183,18 @@ bot.on('callback_query', async query => {
 
     const session = await getSession(adminId);
     if (!session || session.step !== 'confirm' || String(session.chatId) !== String(chatId)) {
-      await clearSession(adminId);
-      await bot.sendMessage(chatId, 'This confirmation expired. Use /start to begin again.');
+      await bot.sendMessage(chatId, 'This confirmation has expired or is already being processed. Use /start to begin again.');
+      return;
+    }
+
+    // Claim the confirmation atomically so repeated Telegram callbacks cannot credit twice.
+    const sessionRef = sessionsRef.child(adminId);
+    const claim = await sessionRef.transaction(current => {
+      if (!current || current.step !== 'confirm' || String(current.chatId) !== String(chatId)) return;
+      return { ...current, step: 'processing', processingAt: Date.now() };
+    });
+    if (!claim.committed) {
+      await bot.sendMessage(chatId, 'This balance change is already being processed or has expired. No second credit was made.');
       return;
     }
 
