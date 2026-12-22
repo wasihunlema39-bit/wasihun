@@ -444,35 +444,42 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  // Query likely stored formats in parallel. Never download the full players database.
-  const phoneCandidates = [...new Set([
-    rawPhone,
-    phoneDigits,
-    phoneInput,
-    `0${phoneInput}`,
-    `251${phoneInput}`,
-    `+251${phoneInput}`,
-    `+${phoneDigits}`
-  ].filter(Boolean))];
-
-  console.log('[AdminBotNew] Phone lookup started; candidates:', phoneCandidates.length);
-  // Query one phone format at a time. Keeping only one Firebase snapshot in
-  // memory avoids the five-snapshot peak caused by Promise.all on this service.
+  // Phone is stored on player records, but the Firebase database has no
+  // confirmed phone index. Querying orderByChild('phone') can download the
+  // entire players node and exhaust this small Render instance. Scan by the
+  // built-in player key index in bounded pages instead.
+  console.log('[AdminBotNew] Phone lookup started; using paginated player scan.');
   const matchesById = new Map();
-  for (const candidate of phoneCandidates) {
-    const snapshot = await db.ref('players')
-      .orderByChild('phone')
-      .equalTo(candidate)
-      .once('value');
+  const pageSize = 300;
+  let cursor = null;
+  let scanned = 0;
 
-    const found = snapshot.val() || {};
-    for (const [id, player] of Object.entries(found)) {
+  while (true) {
+    let query = db.ref('players').orderByKey();
+    if (cursor !== null) query = query.startAt(cursor);
+    const snapshot = await query.limitToFirst(pageSize + (cursor === null ? 0 : 1)).once('value');
+    let pageCount = 0;
+    let lastKey = null;
+
+    snapshot.forEach((child) => {
+      const id = child.key;
+      if (cursor !== null && id === cursor) return;
+      pageCount++;
+      lastKey = id;
+      const player = child.val();
       if (normalizePhone(player?.phone) === phoneInput) {
         matchesById.set(id, player);
       }
-    }
+    });
+
+    scanned += pageCount;
+    if (matchesById.size > 1 || pageCount === 0 || pageCount < pageSize) break;
+    cursor = lastKey;
+    // Yield between pages so the game server can continue handling requests.
+    await new Promise(resolve => setImmediate(resolve));
   }
 
+  console.log('[AdminBotNew] Phone lookup completed; scanned:', scanned, 'matches:', matchesById.size);
   const matches = Array.from(matchesById.entries());
   console.log('[AdminBotNew] Phone lookup completed; matches:', matches.length);
 
