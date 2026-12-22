@@ -456,12 +456,15 @@ bot.on('message', async (msg) => {
   ].filter(Boolean))];
 
   console.log('[AdminBotNew] Phone lookup started; candidates:', phoneCandidates.length);
-  const snapshots = await Promise.all(phoneCandidates.map(candidate =>
-    db.ref('players').orderByChild('phone').equalTo(candidate).once('value')
-  ));
-
+  // Query one phone format at a time. Keeping only one Firebase snapshot in
+  // memory avoids the five-snapshot peak caused by Promise.all on this service.
   const matchesById = new Map();
-  for (const snapshot of snapshots) {
+  for (const candidate of phoneCandidates) {
+    const snapshot = await db.ref('players')
+      .orderByChild('phone')
+      .equalTo(candidate)
+      .once('value');
+
     const found = snapshot.val() || {};
     for (const [id, player] of Object.entries(found)) {
       if (normalizePhone(player?.phone) === phoneInput) {
