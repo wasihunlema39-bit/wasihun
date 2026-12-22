@@ -432,88 +432,85 @@ bot.on('message', async (msg) => {
     // ADD / REMOVE BALANCE
     if (session.action === 'add' || session.action === 'remove') {
       if (session.step === 'playerId') {
-  const phoneInput = normalizePhone(msg.text);
-  const rawPhone = String(msg.text || '').trim();
-  const phoneDigits = rawPhone.replace(/\D/g, '');
+        const digits = String(msg.text || '').replace(/\\D/g, '');
+        let canonicalPhone = digits;
+        if (canonicalPhone.startsWith('251')) canonicalPhone = canonicalPhone.slice(3);
+        if (canonicalPhone.startsWith('0')) canonicalPhone = canonicalPhone.slice(1);
 
-  if (!phoneInput || phoneInput.length < 9) {
-    await bot.sendMessage(
-      msg.chat.id,
-      'Invalid phone number. Send the registered phone number.'
-    );
-    return;
-  }
+        if (!/^\\d{9}$/.test(canonicalPhone)) {
+          await bot.sendMessage(
+            msg.chat.id,
+            'Invalid phone number. Send the registered Ethiopian mobile number.'
+          );
+          return;
+        }
 
-  // Phone is stored on player records, but the Firebase database has no
-  // confirmed phone index. Querying orderByChild('phone') can download the
-  // entire players node and exhaust this small Render instance. Scan by the
-  // built-in player key index in bounded pages instead.
-  console.log('[AdminBotNew] Phone lookup started; using paginated player scan.');
-  const matchesById = new Map();
-  const pageSize = 300;
-  let cursor = null;
-  let scanned = 0;
+        // Match the exact phone formats already used by the main bot's transfer flow.
+        // This avoids downloading/scanning the entire players collection into memory.
+        const candidates = [...new Set([
+          canonicalPhone,
+          '0' + canonicalPhone,
+          '251' + canonicalPhone,
+          '+251' + canonicalPhone
+        ])];
+        const matchesById = new Map();
 
-  while (true) {
-    let query = db.ref('players').orderByKey();
-    if (cursor !== null) query = query.startAt(cursor);
-    const snapshot = await query.limitToFirst(pageSize + (cursor === null ? 0 : 1)).once('value');
-    let pageCount = 0;
-    let lastKey = null;
+        try {
+          for (const candidate of candidates) {
+            const snapshot = await db.ref('players')
+              .orderByChild('phone')
+              .equalTo(candidate)
+              .limitToFirst(2)
+              .once('value');
 
-    snapshot.forEach((child) => {
-      const id = child.key;
-      if (cursor !== null && id === cursor) return;
-      pageCount++;
-      lastKey = id;
-      const player = child.val();
-      if (normalizePhone(player?.phone) === phoneInput) {
-        matchesById.set(id, player);
+            snapshot.forEach((child) => {
+              if (child.key && child.val()) {
+                matchesById.set(child.key, child.val());
+              }
+            });
+
+            if (matchesById.size > 1) break;
+          }
+        } catch (lookupError) {
+          console.error('[AdminBotNew] Indexed phone lookup failed:', lookupError.message);
+          await bot.sendMessage(
+            msg.chat.id,
+            '⚠️ Phone lookup is temporarily unavailable. Please try the same number again.'
+          );
+          return;
+        }
+
+        const matches = Array.from(matchesById.entries());
+
+        if (matches.length === 0) {
+          await bot.sendMessage(
+            msg.chat.id,
+            'Player not found. Make sure they registered and shared their phone number.'
+          );
+          return;
+        }
+
+        if (matches.length > 1) {
+          await bot.sendMessage(
+            msg.chat.id,
+            'Multiple players have this phone number. No balance was changed.'
+          );
+          return;
+        }
+
+        const [playerId, player] = matches[0];
+        session.playerId = playerId;
+        session.step = 'amount';
+        sessions.set(userId, session);
+
+        await bot.sendMessage(
+          msg.chat.id,
+          `Player found: ${player.first_name || player.firstName || player.username || playerId}\\n` +
+          `Current balance: ${money(player.balance)}\\n\\n` +
+          'Send the amount in Br (number only).'
+        );
+        return;
       }
-    });
-
-    scanned += pageCount;
-    if (matchesById.size > 1 || pageCount === 0 || pageCount < pageSize) break;
-    cursor = lastKey;
-    // Yield between pages so the game server can continue handling requests.
-    await new Promise(resolve => setImmediate(resolve));
-  }
-
-  console.log('[AdminBotNew] Phone lookup completed; scanned:', scanned, 'matches:', matchesById.size);
-  const matches = Array.from(matchesById.entries());
-  console.log('[AdminBotNew] Phone lookup completed; matches:', matches.length);
-
-  if (matches.length === 0) {
-    await bot.sendMessage(
-      msg.chat.id,
-      'Player not found. Make sure they registered and shared their phone number.'
-    );
-    return;
-  }
-
-  if (matches.length > 1) {
-    await bot.sendMessage(
-      msg.chat.id,
-      'Multiple players have this phone number. Please use their Telegram ID.'
-    );
-    return;
-  }
-
-  const [playerId, player] = matches[0];
-
-  session.playerId = playerId;
-  session.step = 'amount';
-  sessions.set(userId, session);
-
-  await bot.sendMessage(
-    msg.chat.id,
-    `Player found: ${player.first_name || player.firstName || player.username || playerId}\n` +
-    `Current balance: ${money(player.balance)}\n\n` +
-    'Send the amount in Br (number only).'
-  );
-
-  return;
-}
 
 if (session.step === 'amount') {
   const amount = Number(msg.text.trim());
