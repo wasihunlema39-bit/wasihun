@@ -1148,7 +1148,7 @@ app.listen(PORT, () => {
   console.log(`🎱 Bingo server running on http://localhost:${PORT}`);
 
   const publicBaseUrl = (process.env.RENDER_EXTERNAL_URL || 'https://wasihun.onrender.com')
-    .replace(/\\/$/, '');
+    .replace(/\/$/, '');
   const webhookUrl = publicBaseUrl + '/telegram/admin/webhook';
 
   adminBot.setWebHook(webhookUrl, {
