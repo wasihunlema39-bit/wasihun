@@ -1832,12 +1832,12 @@ if (transferSessions[chatId]) {
   // Step 1: Find recipient by indexed phone lookups. Do not load
   // the entire players collection into memory (it can cause OOM).
   if (session.step === 'phone') {
-    const enteredDigits = String(text || '').replace(/\\D/g, '');
+    const enteredDigits = String(text || '').replace(/\D/g, '');
     let canonicalPhone = enteredDigits;
     if (canonicalPhone.startsWith('251')) canonicalPhone = canonicalPhone.slice(3);
     if (canonicalPhone.startsWith('0')) canonicalPhone = canonicalPhone.slice(1);
 
-    if (!/^\\d{9}$/.test(canonicalPhone)) {
+    if (!/^\d{9}$/.test(canonicalPhone)) {
       await bot.sendMessage(chatId, '❌ Invalid phone number. Enter a valid Ethiopian mobile number.');
       return;
     }
@@ -1889,7 +1889,7 @@ if (transferSessions[chatId]) {
 
     await bot.sendMessage(
       chatId,
-      `Recipient: ${recipient.first_name || recipient.firstName || 'Player'}\\n\\nEnter the amount to transfer:`
+      `Recipient: ${recipient.first_name || recipient.firstName || 'Player'}\n\nEnter the amount to transfer:`
     );
     return;
   }
@@ -1913,7 +1913,7 @@ if (transferSessions[chatId]) {
 
     const balance = Number(freshSender.balance || 0);
     if (amount > balance) {
-      await bot.sendMessage(chatId, `❌ Insufficient balance.\\n\\nYour balance: ${balance.toFixed(2)} Br`);
+      await bot.sendMessage(chatId, `❌ Insufficient balance.\n\nYour balance: ${balance.toFixed(2)} Br`);
       return;
     }
 
@@ -1922,10 +1922,10 @@ if (transferSessions[chatId]) {
 
     await bot.sendMessage(
       chatId,
-      `Transfer Confirmation\\n\\n` +
-      `To: ${session.recipient.first_name || session.recipient.firstName || 'Player'}\\n` +
-      `Phone: ${session.recipient.phone || 'N/A'}\\n` +
-      `Amount: ${amount} Br\\n\\nConfirm this transfer?`,
+      `Transfer Confirmation\n\n` +
+      `To: ${session.recipient.first_name || session.recipient.firstName || 'Player'}\n` +
+      `Phone: ${session.recipient.phone || 'N/A'}\n` +
+      `Amount: ${amount} Br\n\nConfirm this transfer?`,
       {
         reply_markup: {
           inline_keyboard: [[
