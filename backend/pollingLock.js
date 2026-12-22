@@ -46,7 +46,7 @@ function startPollingWithLease(bot, botName) {
     }
   }
 
-  async function stopOwnedPolling() {
+  async function stopOwnedPolling(release = true) {
     // Share one shutdown operation across concurrent heartbeat/409/shutdown events.
     // Do not release the Firebase lease until Telegram's active long poll is cancelled.
     if (stopping) return stopping;
@@ -61,7 +61,10 @@ function startPollingWithLease(bot, botName) {
           console.error('[' + botName + '] stop polling error:', error.message);
         }
       }
-      await releaseLease();
+      // During a Render deploy, keep the lease until it expires naturally.
+      // The replacement instance must wait for the old process's lease TTL,
+      // rather than polling while Render is still draining the old instance.
+      if (release) await releaseLease();
     })();
     try {
       await stopping;
@@ -140,7 +143,7 @@ function startPollingWithLease(bot, botName) {
   const shutdown = () => {
     stopped = true;
     if (retryTimer) clearTimeout(retryTimer);
-    stopOwnedPolling().catch(error =>
+    stopOwnedPolling(false).catch(error =>
       console.error('[' + botName + '] shutdown error:', error.message)
     );
   };
