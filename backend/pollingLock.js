@@ -1,0 +1,139 @@
+'use strict';
+
+const crypto = require('crypto');
+const db = require('./firebase');
+
+const INSTANCE_ID = [
+  process.env.RENDER_INSTANCE_ID || process.env.HOSTNAME || 'local',
+  process.pid,
+  crypto.randomBytes(8).toString('hex')
+].join(':');
+
+const LEASE_MS = 60000;
+const HEARTBEAT_MS = 15000;
+const RETRY_MS = 15000;
+
+function startPollingWithLease(bot, botName) {
+  const lockRef = db.ref('_runtime/pollingLocks/' + botName);
+  let polling = false;
+  let acquiring = false;
+  let stopped = false;
+  let heartbeatTimer = null;
+  let retryTimer = null;
+  let retryDelay = RETRY_MS;
+
+  function scheduleAcquire(delay = RETRY_MS) {
+    if (stopped || retryTimer) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      acquireAndStart().catch(error => {
+        console.error('[' + botName + '] polling lease error:', error.message);
+        scheduleAcquire();
+      });
+    }, delay);
+    if (typeof retryTimer.unref === 'function') retryTimer.unref();
+  }
+
+  async function releaseLease() {
+    try {
+      await lockRef.transaction(current => {
+        if (!current || current.owner !== INSTANCE_ID) return;
+        return null;
+      }, undefined, false);
+    } catch (error) {
+      console.error('[' + botName + '] could not release polling lease:', error.message);
+    }
+  }
+
+  async function stopOwnedPolling() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (polling) {
+      polling = false;
+      try { await bot.stopPolling(); } catch (error) {
+        console.error('[' + botName + '] stop polling error:', error.message);
+      }
+    }
+    await releaseLease();
+  }
+
+  async function renewLease() {
+    const result = await lockRef.transaction(current => {
+      if (!current || current.owner !== INSTANCE_ID) return;
+      return { owner: INSTANCE_ID, expiresAt: Date.now() + LEASE_MS };
+    }, undefined, false);
+
+    if (!result.committed || !result.snapshot.val() ||
+        result.snapshot.val().owner !== INSTANCE_ID) {
+      console.warn('[' + botName + '] polling lease lost; stopping this poller.');
+      await stopOwnedPolling();
+      scheduleAcquire();
+    }
+  }
+
+  async function acquireAndStart() {
+    if (stopped || polling || acquiring) return;
+    acquiring = true;
+    try {
+      const now = Date.now();
+      const result = await lockRef.transaction(current => {
+        if (current && current.owner !== INSTANCE_ID &&
+            Number(current.expiresAt || 0) > now) return;
+        return { owner: INSTANCE_ID, expiresAt: now + LEASE_MS };
+      }, undefined, false);
+
+      const lock = result.snapshot && result.snapshot.val();
+      if (!result.committed || !lock || lock.owner !== INSTANCE_ID) {
+        scheduleAcquire();
+        return;
+      }
+
+      await bot.startPolling();
+      polling = true;
+      retryDelay = RETRY_MS;
+      console.log('[' + botName + '] polling started; this instance owns the Telegram polling lease.');
+
+      heartbeatTimer = setInterval(() => {
+        renewLease().catch(error => {
+          console.error('[' + botName + '] polling lease renewal failed:', error.message);
+          stopOwnedPolling().finally(() => scheduleAcquire());
+        });
+      }, HEARTBEAT_MS);
+      if (typeof heartbeatTimer.unref === 'function') heartbeatTimer.unref();
+    } finally {
+      acquiring = false;
+    }
+  }
+
+  bot.on('polling_error', error => {
+    const message = String(error && error.message || '');
+    console.error('[' + botName + '] polling error:', error && error.code || message);
+    if (error && error.code === 'ETELEGRAM' && /409 Conflict/.test(message)) {
+      stopOwnedPolling().finally(() => {
+        const delay = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, 120000);
+        console.warn('[' + botName + '] Telegram reports another poller; retrying lease in ' + delay / 1000 + 's.');
+        scheduleAcquire(delay);
+      });
+    }
+  });
+
+  const shutdown = () => {
+    stopped = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    stopOwnedPolling().catch(error =>
+      console.error('[' + botName + '] shutdown error:', error.message)
+    );
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+
+  acquireAndStart().catch(error => {
+    console.error('[' + botName + '] could not start polling:', error.message);
+    scheduleAcquire();
+  });
+}
+
+module.exports = { startPollingWithLease };
