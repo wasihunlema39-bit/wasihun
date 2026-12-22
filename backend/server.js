@@ -61,7 +61,7 @@ app.use(cors());
 app.use(express.json());
 
 // Admin Telegram webhook. Keep diagnostics limited to update type; never log message text or secrets.
-app.post('/telegram/admin/webhook', (req, res) => {
+app.post('/telegram/admin/webhook', async (req, res) => {
   const receivedSecret = req.get('X-Telegram-Bot-Api-Secret-Token');
   if (receivedSecret !== ADMIN_WEBHOOK_SECRET) {
     console.error('[Admin webhook] rejected request: secret header mismatch');
@@ -73,16 +73,16 @@ app.post('/telegram/admin/webhook', (req, res) => {
     : update.callback_query ? 'callback_query'
     : update.edited_message ? 'edited_message'
     : 'other';
-  console.log('[Admin webhook] update received:', updateType);
+  console.log('[Admin webhook] update received:', updateType, 'update_id:', update.update_id ?? 'unknown');
 
   try {
     if (typeof adminBot.processUpdate !== 'function') {
       throw new Error('Telegram bot processUpdate handler is unavailable');
     }
-    adminBot.processUpdate(update);
+    await Promise.resolve(adminBot.processUpdate(update));
     return res.sendStatus(200);
   } catch (error) {
-    console.error('[Admin webhook] update processing failed:', error.message);
+    console.error('[Admin webhook] update processing failed:', error.stack || error.message);
     return res.sendStatus(500);
   }
 });
