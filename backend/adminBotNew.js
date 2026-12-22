@@ -479,8 +479,11 @@ bot.on('message', async (msg) => {
           return;
         }
 
-        // Match the exact phone formats already used by the main bot's transfer flow.
-        // This avoids downloading/scanning the entire players collection into memory.
+        // Acknowledge immediately so the admin never sees a silent pause.
+        await bot.sendMessage(msg.chat.id, '🔎 Checking the registered phone number...');
+
+        // Match the exact phone formats already used by player registration.
+        // Keep the lookup indexed and bounded; never download the full players tree.
         const candidates = [...new Set([
           canonicalPhone,
           '0' + canonicalPhone,
@@ -488,30 +491,53 @@ bot.on('message', async (msg) => {
           '+251' + canonicalPhone
         ])];
         const matchesById = new Map();
+        let lookupTimer;
+
+        console.log('[AdminBotNew] phone lookup started');
 
         try {
-          for (const candidate of candidates) {
-            const snapshot = await db.ref('players')
-              .orderByChild('phone')
-              .equalTo(candidate)
-              .limitToFirst(2)
-              .once('value');
+          const lookupWork = (async () => {
+            for (const candidate of candidates) {
+              const snapshot = await db.ref('players')
+                .orderByChild('phone')
+                .equalTo(candidate)
+                .limitToFirst(2)
+                .once('value');
 
-            snapshot.forEach((child) => {
-              if (child.key && child.val()) {
-                matchesById.set(child.key, child.val());
-              }
-            });
+              snapshot.forEach((child) => {
+                if (child.key && child.val()) {
+                  matchesById.set(child.key, child.val());
+                }
+              });
 
-            if (matchesById.size > 1) break;
-          }
+              if (matchesById.size > 1) break;
+            }
+          })();
+
+          await Promise.race([
+            lookupWork,
+            new Promise((_, reject) => {
+              lookupTimer = setTimeout(
+                () => reject(new Error('PHONE_LOOKUP_TIMEOUT')),
+                12000
+              );
+            })
+          ]);
+
+          console.log('[AdminBotNew] phone lookup completed:', JSON.stringify({
+            matchCount: matchesById.size
+          }));
         } catch (lookupError) {
           console.error('[AdminBotNew] Indexed phone lookup failed:', lookupError.message);
           await bot.sendMessage(
             msg.chat.id,
-            '⚠️ Phone lookup is temporarily unavailable. Please try the same number again.'
+            lookupError.message === 'PHONE_LOOKUP_TIMEOUT'
+              ? '⚠️ Phone lookup is taking too long. No balance was changed. Please try again.'
+              : '⚠️ Phone lookup is temporarily unavailable. No balance was changed. Please try again.'
           );
           return;
+        } finally {
+          if (lookupTimer) clearTimeout(lookupTimer);
         }
 
         const matches = Array.from(matchesById.entries());
