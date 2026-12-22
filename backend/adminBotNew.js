@@ -444,8 +444,6 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  await bot.sendMessage(msg.chat.id, '🔎 Checking the registered phone number...');
-
   // Query likely stored formats in parallel. Never download the full players database.
   const phoneCandidates = [...new Set([
     rawPhone,
