@@ -444,8 +444,10 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  // Query only records matching likely stored formats. Never download all players.
-  const phoneCandidates = new Set([
+  await bot.sendMessage(msg.chat.id, '🔎 Checking the registered phone number...');
+
+  // Query likely stored formats in parallel. Never download the full players database.
+  const phoneCandidates = [...new Set([
     rawPhone,
     phoneDigits,
     phoneInput,
@@ -453,16 +455,15 @@ bot.on('message', async (msg) => {
     `251${phoneInput}`,
     `+251${phoneInput}`,
     `+${phoneDigits}`
-  ].filter(Boolean));
+  ].filter(Boolean))];
+
+  console.log('[AdminBotNew] Phone lookup started; candidates:', phoneCandidates.length);
+  const snapshots = await Promise.all(phoneCandidates.map(candidate =>
+    db.ref('players').orderByChild('phone').equalTo(candidate).once('value')
+  ));
 
   const matchesById = new Map();
-
-  for (const candidate of phoneCandidates) {
-    const snapshot = await db.ref('players')
-      .orderByChild('phone')
-      .equalTo(candidate)
-      .once('value');
-
+  for (const snapshot of snapshots) {
     const found = snapshot.val() || {};
     for (const [id, player] of Object.entries(found)) {
       if (normalizePhone(player?.phone) === phoneInput) {
@@ -472,6 +473,7 @@ bot.on('message', async (msg) => {
   }
 
   const matches = Array.from(matchesById.entries());
+  console.log('[AdminBotNew] Phone lookup completed; matches:', matches.length);
 
   if (matches.length === 0) {
     await bot.sendMessage(
