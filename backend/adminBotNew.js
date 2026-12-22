@@ -397,15 +397,6 @@ bot.on('message', async (msg) => {
 
   const userId = String(msg.from?.id || '');
   const authorized = isAdmin(msg);
-  const session = await getAdminSession(userId);
-
-  // Keep webhook diagnostics useful without logging phone numbers or message text.
-  console.log('[AdminBotNew] text update:', JSON.stringify({
-    authorized,
-    hasSession: Boolean(session),
-    step: session?.step || null,
-    action: session?.action || null
-  }));
 
   if (!authorized) {
     await bot.sendMessage(msg.chat.id, '⛔ Admin access only.').catch((err) =>
@@ -414,15 +405,26 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  if (!session) {
-    await bot.sendMessage(
-      msg.chat.id,
-      '⚠️ Admin session expired. Please press /start, choose Add Balance again, then send the phone number.'
-    ).catch((err) => console.error('[AdminBotNew] session reply failed:', err.message));
-    return;
-  }
-
   try {
+    // Read the persisted session inside the guarded block so Firebase read
+    // failures always produce a useful log and a Telegram recovery reply.
+    const session = await getAdminSession(userId);
+
+    // Never log the phone number or message contents.
+    console.log('[AdminBotNew] text update:', JSON.stringify({
+      authorized,
+      hasSession: Boolean(session),
+      step: session?.step || null,
+      action: session?.action || null
+    }));
+
+    if (!session) {
+      await bot.sendMessage(
+        msg.chat.id,
+        '⚠️ Admin session expired. Please press /start, choose Add Balance again, then send the phone number.'
+      );
+      return;
+    }
     // BROADCAST MESSAGE
     if (session.action === 'broadcast') {
       const announcement = msg.text.trim();
