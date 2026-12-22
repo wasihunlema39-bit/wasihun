@@ -12,11 +12,17 @@
 const express = require('express');
 const cors    = require('cors');
 const path    = require('path');
+const crypto  = require('crypto');
 
 const { GamesManager, setRecordWeeklyWin } = require('./gameManager');
 const { NumbersGameManager } = require('./numbersGameManager');
 const { bot, processGatewaySMS } = require('./bot');
-require('./adminBotNew');
+const adminBot = require('./adminBotNew');
+
+const ADMIN_WEBHOOK_SECRET = crypto
+  .createHmac('sha256', process.env.ADMIN_BOT_TOKEN || '')
+  .update('za-bingo-admin-webhook-v1')
+  .digest('hex');
 // ── Firebase init (graceful if credentials missing) ───────────────────────────
 let db = null;
 try {
@@ -53,6 +59,21 @@ const PORT   = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+// Admin Telegram webhook. The secret header is verified before processing updates.
+app.post('/telegram/admin/webhook', (req, res) => {
+  const receivedSecret = req.get('X-Telegram-Bot-Api-Secret-Token');
+  if (receivedSecret !== ADMIN_WEBHOOK_SECRET) {
+    return res.sendStatus(403);
+  }
+
+  res.sendStatus(200);
+  try {
+    adminBot.processUpdate(req.body);
+  } catch (error) {
+    console.error('[Admin webhook] update processing failed:', error.message);
+  }
+});
 
 // ============================================================
 // PLAYER — SUBMIT DEPOSIT
@@ -1125,6 +1146,19 @@ app.get('*', async (req, res) => {
 // ── Start ─────────────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
   console.log(`🎱 Bingo server running on http://localhost:${PORT}`);
+
+  const publicBaseUrl = (process.env.RENDER_EXTERNAL_URL || 'https://wasihun.onrender.com')
+    .replace(/\\/$/, '');
+  const webhookUrl = publicBaseUrl + '/telegram/admin/webhook';
+
+  adminBot.setWebHook(webhookUrl, {
+    secret_token: ADMIN_WEBHOOK_SECRET,
+    drop_pending_updates: false
+  }).then(() => {
+    console.log('[Admin webhook] Telegram webhook configured.');
+  }).catch(error => {
+    console.error('[Admin webhook] configuration failed:', error.message);
+  });
 });
 
 module.exports = app;
