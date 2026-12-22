@@ -432,16 +432,9 @@ bot.on('message', async (msg) => {
     // ADD / REMOVE BALANCE
     if (session.action === 'add' || session.action === 'remove') {
       if (session.step === 'playerId') {
-  const normalizePhone = (phone) => {
-    let digits = String(phone || '').replace(/\D/g, '');
-
-    if (digits.startsWith('251')) digits = digits.slice(3);
-    if (digits.startsWith('0')) digits = digits.slice(1);
-
-    return digits;
-  };
-
   const phoneInput = normalizePhone(msg.text);
+  const rawPhone = String(msg.text || '').trim();
+  const phoneDigits = rawPhone.replace(/\D/g, '');
 
   if (!phoneInput || phoneInput.length < 9) {
     await bot.sendMessage(
@@ -451,12 +444,34 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  const snapshot = await db.ref('players').once('value');
-  const players = snapshot.val() || {};
+  // Query only records matching likely stored formats. Never download all players.
+  const phoneCandidates = new Set([
+    rawPhone,
+    phoneDigits,
+    phoneInput,
+    `0${phoneInput}`,
+    `251${phoneInput}`,
+    `+251${phoneInput}`,
+    `+${phoneDigits}`
+  ].filter(Boolean));
 
-  const matches = Object.entries(players).filter(([id, player]) =>
-    normalizePhone(player.phone) === phoneInput
-  );
+  const matchesById = new Map();
+
+  for (const candidate of phoneCandidates) {
+    const snapshot = await db.ref('players')
+      .orderByChild('phone')
+      .equalTo(candidate)
+      .once('value');
+
+    const found = snapshot.val() || {};
+    for (const [id, player] of Object.entries(found)) {
+      if (normalizePhone(player?.phone) === phoneInput) {
+        matchesById.set(id, player);
+      }
+    }
+  }
+
+  const matches = Array.from(matchesById.entries());
 
   if (matches.length === 0) {
     await bot.sendMessage(
