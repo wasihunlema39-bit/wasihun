@@ -473,9 +473,7 @@ app.post('/api/admin/login', (req, res) => {
 app.post('/api/admin/add-balance', async (req, res) => {
 
   try {
-
     const { password, playerId, amount } = req.body || {};
-
     const adminPassword = process.env.ADMIN_PASSWORD;
 
     // Check admin password
@@ -486,18 +484,23 @@ app.post('/api/admin/add-balance', async (req, res) => {
       });
     }
 
-    // Validate player ID
-    if (!playerId) {
+    if (!playerId || typeof playerId !== 'string' && typeof playerId !== 'number') {
       return res.status(400).json({
         success: false,
         message: 'Player ID required'
       });
     }
 
-    // Validate amount
-    const addAmount = Number(amount);
+    const rawAmount = Number(amount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > 10000000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Amount must be greater than 0 and no more than 10,000,000 Br'
+      });
+    }
 
-    if (!Number.isFinite(addAmount) || addAmount <= 0) {
+    const addAmount = Math.round(rawAmount * 100) / 100;
+    if (addAmount <= 0) {
       return res.status(400).json({
         success: false,
         message: 'Invalid amount'
@@ -511,34 +514,41 @@ app.post('/api/admin/add-balance', async (req, res) => {
       });
     }
 
-    const playerRef = db.ref(`players/${playerId}`);
-
-    const snapshot = await playerRef.once('value');
-    const player = snapshot.val();
-
-    if (!player) {
+    const playerRef = db.ref(`players/${String(playerId)}`);
+    const playerSnapshot = await playerRef.once('value');
+    if (!playerSnapshot.exists()) {
       return res.status(404).json({
         success: false,
         message: 'Player not found'
       });
     }
 
-    const currentBalance = Number(player.balance || 0);
-    const newBalance = currentBalance + addAmount;
-
-    await playerRef.update({
-      balance: newBalance
+    // Atomic update prevents concurrent admin credits from overwriting each other.
+    const balanceRef = playerRef.child('balance');
+    const balanceResult = await balanceRef.transaction(current => {
+      const currentBalance = current === null ? 0 : Number(current);
+      if (!Number.isFinite(currentBalance) || currentBalance < 0) return;
+      return Math.round((currentBalance + addAmount) * 100) / 100;
     });
 
-    // Save admin transaction
-    const transactionRef = db.ref('transactions').push();
+    if (!balanceResult.committed) {
+      return res.status(409).json({
+        success: false,
+        message: 'Balance could not be updated. Please check the player balance and try again.'
+      });
+    }
 
+    const newBalance = Number(balanceResult.snapshot.val());
+    const previousBalance = Math.round((newBalance - addAmount) * 100) / 100;
+
+    // Save admin transaction after the balance commit.
+    const transactionRef = db.ref('transactions').push();
     await transactionRef.set({
       type: 'admin_add_balance',
       playerId: String(playerId),
       amount: addAmount,
-      previousBalance: currentBalance,
-      newBalance: newBalance,
+      previousBalance,
+      newBalance,
       status: 'completed',
       createdAt: new Date().toISOString()
     });
@@ -546,26 +556,19 @@ app.post('/api/admin/add-balance', async (req, res) => {
     return res.json({
       success: true,
       message: 'Balance added successfully',
-      previousBalance: currentBalance,
-      newBalance: newBalance
+      previousBalance,
+      newBalance
     });
 
   } catch (error) {
-
     console.error('❌ Admin add balance error:', error);
-
     return res.status(500).json({
       success: false,
       message: 'Server error'
     });
-
   }
 
 });
-
-// 
-
-
 // ============================================================
 // ADMIN — APPROVE TRANSACTION
 // ============================================================
