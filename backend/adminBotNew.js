@@ -383,12 +383,33 @@ bot.on('callback_query', async (query) => {
 
 bot.on('message', async (msg) => {
   if (!msg.text || msg.text.startsWith('/')) return;
-  if (!isAdmin(msg)) return;
 
-  const userId = String(msg.from.id);
+  const userId = String(msg.from?.id || '');
+  const authorized = isAdmin(msg);
   const session = sessions.get(userId);
 
-  if (!session) return;
+  // Keep webhook diagnostics useful without logging phone numbers or message text.
+  console.log('[AdminBotNew] text update:', JSON.stringify({
+    authorized,
+    hasSession: Boolean(session),
+    step: session?.step || null,
+    action: session?.action || null
+  }));
+
+  if (!authorized) {
+    await bot.sendMessage(msg.chat.id, '⛔ Admin access only.').catch((err) =>
+      console.error('[AdminBotNew] access reply failed:', err.message)
+    );
+    return;
+  }
+
+  if (!session) {
+    await bot.sendMessage(
+      msg.chat.id,
+      '⚠️ Admin session expired. Please press /start, choose Add Balance again, then send the phone number.'
+    ).catch((err) => console.error('[AdminBotNew] session reply failed:', err.message));
+    return;
+  }
 
   try {
     // BROADCAST MESSAGE
