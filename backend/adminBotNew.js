@@ -432,12 +432,12 @@ bot.on('message', async (msg) => {
     // ADD / REMOVE BALANCE
     if (session.action === 'add' || session.action === 'remove') {
       if (session.step === 'playerId') {
-        const digits = String(msg.text || '').replace(/\\D/g, '');
+        const digits = String(msg.text || '').replace(/\D/g, '');
         let canonicalPhone = digits;
         if (canonicalPhone.startsWith('251')) canonicalPhone = canonicalPhone.slice(3);
         if (canonicalPhone.startsWith('0')) canonicalPhone = canonicalPhone.slice(1);
 
-        if (!/^\\d{9}$/.test(canonicalPhone)) {
+        if (!/^\d{9}$/.test(canonicalPhone)) {
           await bot.sendMessage(
             msg.chat.id,
             'Invalid phone number. Send the registered Ethiopian mobile number.'
