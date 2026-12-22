@@ -25,7 +25,18 @@ try {
 
 const bot = new TelegramBot(TOKEN, { polling: false });
 
-const sessions = new Map();
+// Persist state because Render may route each webhook update to a different instance.
+const ADMIN_SESSION_PATH = 'adminBotSessions';
+async function getAdminSession(userId) {
+  const snapshot = await db.ref(`${ADMIN_SESSION_PATH}/${userId}`).once('value');
+  return snapshot.val() || null;
+}
+async function setAdminSession(userId, session) {
+  await db.ref(`${ADMIN_SESSION_PATH}/${userId}`).set(session);
+}
+async function deleteAdminSession(userId) {
+  await db.ref(`${ADMIN_SESSION_PATH}/${userId}`).remove();
+}
 
 bot.on('polling_error', (err) => {
   console.error('[AdminBotNew polling error]', err.code || err.message);
@@ -262,7 +273,7 @@ async function showStats(chatId, messageId) {
 // ===============================
 
 async function startBalanceAction(chatId, userId, action) {
-  sessions.set(String(userId), {
+  await setAdminSession(String(userId), {
     action,
     step: 'playerId'
   });
@@ -278,7 +289,7 @@ async function startBalanceAction(chatId, userId, action) {
 // ===============================
 
 async function startBroadcast(chatId, userId) {
-  sessions.set(String(userId), {
+  await setAdminSession(String(userId), {
     action: 'broadcast',
     step: 'message'
   });
@@ -299,14 +310,14 @@ bot.onText(/^\/start$/, async (msg) => {
     return;
   }
 
-  sessions.delete(String(msg.from.id));
+  await deleteAdminSession(String(msg.from.id));
   await showMenu(msg.chat.id);
 });
 
 bot.onText(/^\/cancel$/, async (msg) => {
   if (!isAdmin(msg)) return;
 
-  sessions.delete(String(msg.from.id));
+  await deleteAdminSession(String(msg.from.id));
 
   await bot.sendMessage(
     msg.chat.id,
@@ -336,7 +347,7 @@ bot.on('callback_query', async (query) => {
   try {
     switch (query.data) {
       case 'home':
-        sessions.delete(userId);
+        await deleteAdminSession(userId);
         await showMenu(chatId, messageId);
         break;
 
@@ -386,7 +397,7 @@ bot.on('message', async (msg) => {
 
   const userId = String(msg.from?.id || '');
   const authorized = isAdmin(msg);
-  const session = sessions.get(userId);
+  const session = await getAdminSession(userId);
 
   // Keep webhook diagnostics useful without logging phone numbers or message text.
   console.log('[AdminBotNew] text update:', JSON.stringify({
@@ -440,7 +451,7 @@ bot.on('message', async (msg) => {
         }
       }
 
-      sessions.delete(userId);
+      await deleteAdminSession(userId);
 
       await bot.sendMessage(
         msg.chat.id,
@@ -522,7 +533,7 @@ bot.on('message', async (msg) => {
         const [playerId, player] = matches[0];
         session.playerId = playerId;
         session.step = 'amount';
-        sessions.set(userId, session);
+        await setAdminSession(userId, session);
 
         await bot.sendMessage(
           msg.chat.id,
@@ -571,7 +582,7 @@ const result = await balanceRef.transaction((current) => {
 if (!result.committed) {
   const currentBalance = Number(result.snapshot.val() || 0);
 
-  sessions.delete(userId);
+  await deleteAdminSession(userId);
 
   await bot.sendMessage(
     msg.chat.id,
@@ -601,7 +612,7 @@ if (!result.committed) {
     adminId: ADMIN_ID
   });
 
-  sessions.delete(userId);
+  await deleteAdminSession(userId);
 
   await bot.sendMessage(
     msg.chat.id,
@@ -614,7 +625,7 @@ if (!result.committed) {
     }
   } catch (err) {
     console.error('[AdminBotNew message error]', err);
-    sessions.delete(userId);
+    await deleteAdminSession(userId);
 
     await bot.sendMessage(
       msg.chat.id,
