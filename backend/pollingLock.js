@@ -90,8 +90,14 @@ function startPollingWithLease(bot, botName) {
         return;
       }
 
-      await bot.startPolling();
       polling = true;
+      try {
+        await bot.startPolling();
+      } catch (startError) {
+        polling = false;
+        await releaseLease();
+        throw startError;
+      }
       retryDelay = RETRY_MS;
       console.log('[' + botName + '] polling started; this instance owns the Telegram polling lease.');
 
