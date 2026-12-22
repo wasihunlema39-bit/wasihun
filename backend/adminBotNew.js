@@ -596,9 +596,7 @@ if (!result.committed) {
 });
 
 
-// Use the shared Firebase lease so only one admin-bot process polls Telegram.
-const { startPollingWithLease } = require('./pollingLock');
-startPollingWithLease(bot, 'admin-bot');
-
-console.log('[AdminBotNew] Admin handlers registered; polling lease requested.');
+// Updates are delivered by the Express webhook configured in server.js.
+// Do not start getUpdates polling here: another stale poller was causing Telegram 409 conflicts.
+console.log('[AdminBotNew] Admin handlers registered; webhook transport is managed by server.js.');
 module.exports = bot;
