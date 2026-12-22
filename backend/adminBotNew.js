@@ -158,6 +158,7 @@ bot.on('callback_query', async query => {
       await saveSession(adminId, {
         action: 'add',
         step: 'amount',
+        chatId: String(chatId),
         playerId,
         playerName: player.first_name || player.firstName || player.username || 'Player',
         phone: player.phone || 'N/A',
