@@ -607,6 +607,11 @@ if (!deposited) {
     'የተቀባዩን ስልክ ቁጥር ያስገቡ፦'
   );
 
+  // Start a clean transfer flow. Older unfinished deposit/withdraw sessions
+  // are checked earlier in the shared text handler and could consume this phone input.
+  delete depositSessions[chatId];
+  delete withdrawSessions[chatId];
+
   transferSessions[chatId] = {
     step: 'phone',
     senderId: tgId
