@@ -174,6 +174,42 @@ bot.on('callback_query', async query => {
       await beginAction(chatId, adminId, action.endsWith(':add') ? 'add' : 'remove');
       return;
     }
+
+    // Compatibility for the existing player-details Add Balance button.
+    // Older admin menu messages use p_act_add_bal_<playerId>.
+    if (action.startsWith('p_act_add_bal_')) {
+      const playerId = action.slice('p_act_add_bal_'.length);
+      if (!playerId) {
+        await bot.sendMessage(chatId, 'Invalid player. Please open the player details again.');
+        return;
+      }
+      const playerSnapshot = await db.ref('players/' + playerId).once('value');
+      const player = playerSnapshot.val();
+      if (!player) {
+        await bot.sendMessage(chatId, 'Player not found. No balance was changed.');
+        return;
+      }
+      const currentBalance = Number(player.balance || 0);
+      if (!Number.isFinite(currentBalance) || currentBalance < 0) {
+        await bot.sendMessage(chatId, 'Player balance is invalid. No balance was changed.');
+        return;
+      }
+      await saveSession(adminId, {
+        action: 'add',
+        step: 'amount',
+        playerId,
+        playerName: player.first_name || player.firstName || player.username || 'Player',
+        phone: player.phone || 'N/A',
+        currentBalance
+      });
+      await bot.sendMessage(chatId,
+        '➕ ADD BALANCE\\n\\n' +
+        'Player: ' + (player.first_name || player.firstName || player.username || 'Player') + '\\n' +
+        'Player ID: ' + playerId + '\\n' +
+        'Current balance: ' + money(currentBalance) + '\\n\\n' +
+        'Send the amount in Birr (numbers only).');
+      return;
+    }
     if (action === 'balance:cancel') {
       await clearSession(adminId);
       await bot.sendMessage(chatId, 'Cancelled. Use /start to begin again.');
