@@ -17,6 +17,7 @@ function startPollingWithLease(bot, botName) {
   const lockRef = db.ref('_runtime/pollingLocks/' + botName);
   let polling = false;
   let acquiring = false;
+  let stopping = null;
   let stopped = false;
   let heartbeatTimer = null;
   let retryTimer = null;
@@ -46,17 +47,27 @@ function startPollingWithLease(bot, botName) {
   }
 
   async function stopOwnedPolling() {
-    if (heartbeatTimer) {
-      clearInterval(heartbeatTimer);
-      heartbeatTimer = null;
-    }
-    if (polling) {
-      polling = false;
-      try { await bot.stopPolling(); } catch (error) {
-        console.error('[' + botName + '] stop polling error:', error.message);
+    // Share one shutdown operation across concurrent heartbeat/409/shutdown events.
+    // Do not release the Firebase lease until Telegram's active long poll is cancelled.
+    if (stopping) return stopping;
+    stopping = (async () => {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
       }
+      if (polling) {
+        polling = false;
+        try { await bot.stopPolling({ cancel: true }); } catch (error) {
+          console.error('[' + botName + '] stop polling error:', error.message);
+        }
+      }
+      await releaseLease();
+    })();
+    try {
+      await stopping;
+    } finally {
+      stopping = null;
     }
-    await releaseLease();
   }
 
   async function renewLease() {
@@ -74,7 +85,7 @@ function startPollingWithLease(bot, botName) {
   }
 
   async function acquireAndStart() {
-    if (stopped || polling || acquiring) return;
+    if (stopped || polling || acquiring || stopping) return;
     acquiring = true;
     try {
       const now = Date.now();
