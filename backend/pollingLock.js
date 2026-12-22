@@ -131,7 +131,9 @@ function startPollingWithLease(bot, botName) {
     const message = String(error && error.message || '');
     console.error('[' + botName + '] polling error:', error && error.code || 'UNKNOWN', message);
     if (error && error.code === 'ETELEGRAM' && /409 Conflict/.test(message)) {
-      stopOwnedPolling().finally(() => {
+      // A 409 can mean Telegram still has the previous long poll in flight.
+      // Keep this lease until its TTL expires so another instance cannot start too early.
+      stopOwnedPolling(false).finally(() => {
         const delay = retryDelay;
         retryDelay = Math.min(retryDelay * 2, 120000);
         console.warn('[' + botName + '] Telegram reports another poller; retrying lease in ' + delay / 1000 + 's.');
