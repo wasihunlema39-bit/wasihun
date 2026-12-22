@@ -126,7 +126,7 @@ function startPollingWithLease(bot, botName) {
 
   bot.on('polling_error', error => {
     const message = String(error && error.message || '');
-    console.error('[' + botName + '] polling error:', error && error.code || message);
+    console.error('[' + botName + '] polling error:', error && error.code || 'UNKNOWN', message);
     if (error && error.code === 'ETELEGRAM' && /409 Conflict/.test(message)) {
       stopOwnedPolling().finally(() => {
         const delay = retryDelay;
