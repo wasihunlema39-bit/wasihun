@@ -4,6 +4,7 @@
 const TelegramBot = require('node-telegram-bot-api');
 const path = require('path');
 const db = require('./firebase');
+const { startPollingWithLease } = require('./pollingLock');
 
 const welcomePhoto = path.join(__dirname, '../images/welcome.jpg');
 const PROMOTION_IMAGE = path.join(__dirname, '../images/promotion.jpg');
@@ -13,7 +14,8 @@ const DAILY_WINNER_IMAGE = path.join(__dirname, '../images/daily-winner.jpg');
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const WEBAPP_URL = process.env.WEBAPP_URL || 'https://your-miniapp-url.com';
 
-const bot = new TelegramBot(BOT_TOKEN, { polling: true });
+const bot = new TelegramBot(BOT_TOKEN, { polling: false });
+startPollingWithLease(bot, 'main-bot');
 const BONUS_CHANNEL = '@djBingoo';
 const REFERRAL_SYSTEM_ENABLED = false; // Referral rewards are temporarily locked.
 const ADMIN_ID =
@@ -24,10 +26,10 @@ const ADMIN_ID =
 const SUPPORT_BOT_TOKEN = process.env.SUPPORT_BOT_TOKEN;
 
 const supportBot = SUPPORT_BOT_TOKEN
-  ? new TelegramBot(SUPPORT_BOT_TOKEN, { polling: true })
+  ? new TelegramBot(SUPPORT_BOT_TOKEN, { polling: false })
   : null;
+if (supportBot) startPollingWithLease(supportBot, 'support-bot');
 
-  
 function getEthiopiaTimeParts() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Africa/Addis_Ababa',
