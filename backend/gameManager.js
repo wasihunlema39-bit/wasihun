@@ -669,8 +669,9 @@ async addSimulatedPlayers(roomId = '5br') {
 
   if (!schedule) return;
 
-  // No simulators scheduled at this time
-  if (schedule.counts.length === 0) {
+  // No simulators scheduled at this time (count-based schedules only).
+  // 10 Br time windows use playerIds instead of counts.
+  if (Array.isArray(schedule.counts) && schedule.counts.length === 0) {
     console.log(
       `🤖 ${roomId}: no simulators scheduled right now`
     );
