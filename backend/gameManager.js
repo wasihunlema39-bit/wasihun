@@ -163,11 +163,10 @@ const SIMULATOR_SCHEDULES = {
 ],
 
 '10br': [
-  { start: '11:11', end: '11:16', counts: [2, 3, 5] },
-  { start: '11:16', end: '12:21', counts: [3, 4, 5] },
-  { start: '12:21', end: '14:36', counts: [4, 5, 6] },
-  { start: '14:36', end: '01:41', counts: [22, 23, 24] },
-  { start: '01:41', end: '11:11', counts: [1] }
+  { start: '12:21', end: '14:36', playerIds: [57, 58, 59] },
+  { start: '14:36', end: '19:36', playerIds: [66, 67, 68] },
+  { start: '19:36', end: '21:20', playerIds: [41, 42, 43] },
+  { start: '21:20', end: '01:41', playerIds: [6, 7, 8] }
 ],
 
 '20br': [
@@ -690,13 +689,15 @@ async addSimulatedPlayers(roomId = '5br') {
 
   const cartelas = await this.getCartelas();
 
-  // Pick the number for this game
-  const playerCount =
-    schedule.counts[
-      Math.floor(
-        Math.random() * schedule.counts.length
-      )
-    ];
+  // Existing rooms use scheduled player counts. The 10 Br room
+  // uses the exact SIM player IDs assigned to the current time window.
+  const playerCount = Array.isArray(schedule.playerIds)
+    ? schedule.playerIds.length
+    : schedule.counts[
+        Math.floor(
+          Math.random() * schedule.counts.length
+        )
+      ];
 
   console.log(
     `🕐 ${roomId}: Ethiopia time schedule ` +
@@ -704,7 +705,9 @@ async addSimulatedPlayers(roomId = '5br') {
   );
 
   console.log(
-    `🤖 ${roomId}: selected ${playerCount} simulated players`
+    Array.isArray(schedule.playerIds)
+      ? `🤖 ${roomId}: selected SIM player IDs [${schedule.playerIds.join(', ')}]`
+      : `🤖 ${roomId}: selected ${playerCount} simulated players`
   );
 
   // ─────────────────────────────────────────────
@@ -719,7 +722,11 @@ async addSimulatedPlayers(roomId = '5br') {
   '20br': SIMULATED_PLAYERS.slice(70, 75)
 };
 
-const roomPlayers = SIMULATOR_GROUPS[roomId] || [];
+// The 10 Br schedule specifies exact global SIM player IDs.
+// This intentionally allows IDs 6–8 from the existing SIM list in 10 Br.
+const roomPlayers = roomId === '10br' && Array.isArray(schedule.playerIds)
+  ? schedule.playerIds.map(id => SIMULATED_PLAYERS[id - 1]).filter(Boolean)
+  : (SIMULATOR_GROUPS[roomId] || []);
 
 const blockedSnap = await this.db
   .ref('simulatedPlayerBlocks')
@@ -738,7 +745,9 @@ players.sort(() => Math.random() - 0.5);
 
 const selectedPlayers = roomId === '20br'
   ? players.slice(0, 1)
-  : players.slice(0, Math.min(playerCount, players.length));
+  : Array.isArray(schedule.playerIds)
+    ? players
+    : players.slice(0, Math.min(playerCount, players.length));
 
   // ─────────────────────────────────────────────
   // RANDOM CARTELAS: 2–4 PER PLAYER
