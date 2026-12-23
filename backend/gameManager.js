@@ -163,10 +163,10 @@ const SIMULATOR_SCHEDULES = {
 ],
 
 '10br': [
-  { start: '12:21', end: '14:36', playerIds: [57, 58, 59] },
-  { start: '14:36', end: '19:36', playerIds: [66, 67, 68] },
-  { start: '19:36', end: '21:20', playerIds: [41, 42, 43] },
-  { start: '21:20', end: '01:41', playerIds: [6, 7, 8] },
+  { start: '12:21', end: '14:36', counts: [57, 58, 59] },
+  { start: '14:36', end: '19:36', counts: [66, 67, 68] },
+  { start: '19:36', end: '21:20', counts: [41, 42, 43] },
+  { start: '21:20', end: '01:41', counts: [6, 7, 8] },
   { start: '01:41', end: '12:41', counts: [3, 4, 5] }
 ],
 
@@ -307,6 +307,7 @@ reset() {
   this._gameStartTime   = null;
   this._simulatorScheduleKey = null;
   this._completedGamesCounted = false;
+  this._simulatorBatchInProgress = false;
 }
 
 // Public snapshot for API
@@ -643,7 +644,7 @@ room.players.push({
     room.pot += totalFee;
 
     // Start the 30-second countdown when the second player joins
-if (room.players.length === 2 && room.status === 'waiting') {
+if (room.players.length === 2 && room.status === 'waiting' && !room._simulatorBatchInProgress) {
   this._startCountdown(room);
 }
 
@@ -691,15 +692,10 @@ async addSimulatedPlayers(roomId = '5br') {
 
   const cartelas = await this.getCartelas();
 
-  // Existing rooms use scheduled player counts. The 10 Br room
-  // uses the exact SIM player IDs assigned to the current time window.
-  const playerCount = Array.isArray(schedule.playerIds)
-    ? schedule.playerIds.length
-    : schedule.counts[
-        Math.floor(
-          Math.random() * schedule.counts.length
-        )
-      ];
+  // Schedule values are player counts, not simulator account IDs.
+  const playerCount = schedule.counts[
+    Math.floor(Math.random() * schedule.counts.length)
+  ];
 
   console.log(
     `🕐 ${roomId}: Ethiopia time schedule ` +
@@ -707,9 +703,7 @@ async addSimulatedPlayers(roomId = '5br') {
   );
 
   console.log(
-    Array.isArray(schedule.playerIds)
-      ? `🤖 ${roomId}: selected SIM player IDs [${schedule.playerIds.join(', ')}]`
-      : `🤖 ${roomId}: selected ${playerCount} simulated players`
+    `🤖 ${roomId}: selected ${playerCount} simulated players`
   );
 
   // ─────────────────────────────────────────────
@@ -720,15 +714,12 @@ async addSimulatedPlayers(roomId = '5br') {
   // Randomly choose which simulated players participate
   const SIMULATOR_GROUPS = {
   '5br': SIMULATED_PLAYERS.slice(0, 40),
-  '10br': SIMULATED_PLAYERS.slice(40, 70),
+  // 10br needs up to 68 distinct simulator accounts for its scheduled counts.
+  '10br': SIMULATED_PLAYERS,
   '20br': SIMULATED_PLAYERS.slice(70, 75)
 };
 
-// The 10 Br schedule specifies exact global SIM player IDs.
-// This intentionally allows IDs 6–8 from the existing SIM list in 10 Br.
-const roomPlayers = roomId === '10br' && Array.isArray(schedule.playerIds)
-  ? schedule.playerIds.map(id => SIMULATED_PLAYERS[id - 1]).filter(Boolean)
-  : (SIMULATOR_GROUPS[roomId] || []);
+const roomPlayers = SIMULATOR_GROUPS[roomId] || [];
 
 const blockedSnap = await this.db
   .ref('simulatedPlayerBlocks')
@@ -747,17 +738,20 @@ players.sort(() => Math.random() - 0.5);
 
 const selectedPlayers = roomId === '20br'
   ? players.slice(0, 1)
-  : Array.isArray(schedule.playerIds)
-    ? players
-    : players.slice(0, Math.min(playerCount, players.length));
+  : players.slice(0, Math.min(playerCount, players.length));
+
+  // Hold the 10br room in waiting until its full scheduled group joins.
+  if (roomId === '10br') room._simulatorBatchInProgress = true;
 
   // ─────────────────────────────────────────────
   // RANDOM CARTELAS: 2–4 PER PLAYER
   // ─────────────────────────────────────────────
   for (let i = 0; i < selectedPlayers.length; i++) {
 
-    // Random arrival delay: 0.5–1.5 seconds
-    const delay = 500 + Math.floor(Math.random() * 1000);
+    // Short 10br arrival delay allows large groups to join before countdown.
+    const delay = roomId === '10br'
+      ? 10 + Math.floor(Math.random() * 21)
+      : 500 + Math.floor(Math.random() * 1000);
 
     await new Promise(resolve => setTimeout(resolve, delay));
 
@@ -898,8 +892,16 @@ room.pot += totalFee;
     // Start 30-second countdown when second player joins
     if (
       room.players.length === 2 &&
-      room.status === 'waiting'
+      room.status === 'waiting' &&
+      !room._simulatorBatchInProgress
     ) {
+      this._startCountdown(room);
+    }
+  }
+
+  if (roomId === '10br') {
+    room._simulatorBatchInProgress = false;
+    if (room.players.length >= 2 && room.status === 'waiting') {
       this._startCountdown(room);
     }
   }
