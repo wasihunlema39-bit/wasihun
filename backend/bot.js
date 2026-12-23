@@ -2463,11 +2463,13 @@ https://t.me/DjBingo_bot
 // Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
-const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                                 🔥                                      🔥
+const promoMessage = `🇪🇹 ወደ DJ BINGO እንኳን በደህና መጡ! ✨👑
 
-🇪🇹 WELCOME TO DJ BINGo
+👑✨ DJ BINGO — ልዩ የጨዋታ ተሞክሮ! ✨👑
 
-🏆 እለታዊ ሽልማቶች
+💸 500+ ደራሽ ያለው ታላቅ የBINGO ቤተሰብ
+
+🏆 ዕለታዊ ሽልማቶች
 
 🥇 ሳምንታዊ ሽልማቶች
 
@@ -2475,17 +2477,17 @@ const promoMessage = `👑✨ DJ BINGO ይለያል! ✨👑                    
 
 💸 አስተማማኝ ዊዝድራው
 
-🎮 PLAY BINGO & HAVE FUN!
+🎮 BINGO ይጫወቱ፣ ይዝናኑ!
 
-🏆 WIN EXCITING PRIZES!
+🏆 አስደሳች ሽልማቶችን ያሸንፉ!
 
-👥 INVITE YOUR FRIENDS!
+👥 ጓደኞችዎን ይጋብዙ!
 
-🚀 JOIN DJ BINGO NOW!
+🚀 አሁኑኑ ወደ DJ BINGO ይቀላቀሉ!
 
 👉 https://t.me/djbingo_bot
 
-🔥 DJ BINGO – PLAY, WIN & EARN! 🔥`;
+🔥 DJ BINGO — ይጫወቱ፣ ያሸንፉ፣ ይዝናኑ! 🔥`;
 
 let lastPromoSlot = '';
 let promoBroadcastRunning = false;
