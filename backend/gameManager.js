@@ -166,7 +166,8 @@ const SIMULATOR_SCHEDULES = {
   { start: '12:21', end: '14:36', playerIds: [57, 58, 59] },
   { start: '14:36', end: '19:36', playerIds: [66, 67, 68] },
   { start: '19:36', end: '21:20', playerIds: [41, 42, 43] },
-  { start: '21:20', end: '01:41', playerIds: [6, 7, 8] }
+  { start: '21:20', end: '01:41', playerIds: [6, 7, 8] },
+  { start: '01:41', end: '12:41', counts: [3, 4, 5] }
 ],
 
 '20br': [
