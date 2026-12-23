@@ -106,7 +106,7 @@ const SIMULATED_PLAYERS = [
   'Bontu',
   'Shushu',
 
-  // ───── 10 BR GROUP: 41–70 ─────
+  // ───── 10 BR GROUP: 41–108 ─────
   'cr7',
   'Dangote',
   '@mente',
@@ -137,8 +137,45 @@ const SIMULATED_PLAYERS = [
   'BabiBoy',
   'Zuzu',
   'Roro',
+  'AbebeNova',
+  'LiyaStar',
+  'MekdesPro',
+  'YaredPrime',
+  'SaronBee',
+  'FikruMax',
+  'RahelMoon',
+  'KebedeOne',
+  'EdenSpark',
+  'DestaWave',
+  'MahiGold',
+  'KalebDash',
+  'HirutSky',
+  'BirukAce',
+  'MartaJoy',
+  'SolomonX',
+  'TsionPearl',
+  'NardosBee',
+  'HenokFlash',
+  'ElsaBloom',
+  'YonasJet',
+  'BethyRose',
+  'AbelStorm',
+  'MeronGlow',
+  'TinsaeFox',
+  'RahelNova',
+  'DawitKing',
+  'MikiPearl',
+  'NahomBlaze',
+  'SelamJoy',
+  'KalidWave',
+  'HanaStar',
+  'RobelRush',
+  'BirtukanSky',
+  'YonatanAce',
+  'SamriMoon',
+  'EliasSpark',
 
-  // ───── 20 BR GROUP: 71–75 ─────
+  // ───── 20 BR GROUP: 109–113 ─────
   'Bini',
   'Kalki',
   'Micky',
@@ -715,8 +752,8 @@ async addSimulatedPlayers(roomId = '5br') {
   const SIMULATOR_GROUPS = {
   '5br': SIMULATED_PLAYERS.slice(0, 40),
   // 10br needs up to 68 distinct simulator accounts for its scheduled counts.
-  '10br': SIMULATED_PLAYERS,
-  '20br': SIMULATED_PLAYERS.slice(70, 75)
+  '10br': SIMULATED_PLAYERS.slice(40, 108),
+  '20br': SIMULATED_PLAYERS.slice(108, 113)
 };
 
 const roomPlayers = SIMULATOR_GROUPS[roomId] || [];
