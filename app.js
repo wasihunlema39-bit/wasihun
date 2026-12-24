@@ -203,18 +203,39 @@ if (!state.allCartelas.length) {
     }
     
     function renderCartelaGrid(reservedIds = []) {
-      const reserved = new Set(reservedIds);
-      const grid     = $('cartelaGrid');
-      grid.innerHTML  = '';
-      for (const c of state.allCartelas) {
-        const el = document.createElement('div');
-        el.className = 'cartela-item';
-        el.textContent = c.number;
-        el.dataset.id  = c.id;
-        if (reserved.has(c.id)) el.classList.add('reserved');
-        if (state.selectedCartelas.includes(c.id)) el.classList.add('selected');
-        el.addEventListener('click', () => toggleCartela(c.id, el));
-        grid.appendChild(el);
+      const reserved = new Set(reservedIds.map(String));
+      const grid = $('cartelaGrid');
+
+      // Build the 300-card grid only once. Room polling updates classes in place
+      // instead of destroying and recreating every card every few seconds.
+      if (!grid.dataset.cartelaGridBuilt) {
+        const fragment = document.createDocumentFragment();
+        for (const c of state.allCartelas) {
+          const el = document.createElement('div');
+          el.className = 'cartela-item';
+          el.textContent = c.number;
+          el.dataset.id = String(c.id);
+          fragment.appendChild(el);
+        }
+        grid.replaceChildren(fragment);
+        grid.dataset.cartelaGridBuilt = 'true';
+      }
+
+      const selected = new Set(state.selectedCartelas.map(String));
+      for (const el of grid.children) {
+        const id = el.dataset.id;
+        el.classList.toggle('reserved', reserved.has(id));
+        el.classList.toggle('selected', selected.has(id));
+      }
+
+      // One delegated listener replaces 300 individual click listeners.
+      if (!grid.dataset.cartelaClickBound) {
+        grid.addEventListener('click', event => {
+          const el = event.target.closest('.cartela-item');
+          if (!el || !grid.contains(el)) return;
+          toggleCartela(el.dataset.id, el);
+        });
+        grid.dataset.cartelaClickBound = 'true';
       }
     }
     
