@@ -544,47 +544,48 @@ async getOrCreatePlayer(playerId, name, username = '') {
       throw new Error(`Player ${playerId} not found`);
     }
 
-    const data = snap.val();
-
-    const balance =
-      Number(data.balance || 0) + Number(delta || 0);
-
-    const history =
-      [...(data.history || []), historyEntry];
-
-    const updates = {
-      balance,
-      history
-    };
-
-    // Apply rollover only to real-player stakes paid from main balance.
+    // Apply balance and wagering changes in one Firebase transaction.
+    // This prevents concurrent deposits and game entries from overwriting
+    // each other's balance or wagering counter.
     let depositWageringApplied = 0;
-    if (
-      historyEntry?.type === 'join' &&
-      historyEntry?.paymentSource === 'main'
-    ) {
-      const remaining = Math.max(0, Number(data.depositWageringRemaining || 0));
-      depositWageringApplied = Math.min(Math.abs(Number(delta || 0)), remaining);
-      if (depositWageringApplied > 0) {
+    const result = await ref.transaction(current => {
+      if (!current) return current;
+
+      const data = current;
+      const balance = Number(data.balance || 0) + Number(delta || 0);
+      const history = [...(Array.isArray(data.history) ? data.history : []), historyEntry];
+      const updates = { ...data, balance, history };
+
+      if (
+        historyEntry?.type === 'join' &&
+        historyEntry?.paymentSource === 'main'
+      ) {
+        const remaining = Math.max(0, Number(data.depositWageringRemaining || 0));
+        depositWageringApplied = Math.min(Math.abs(Number(delta || 0)), remaining);
         updates.depositWageringRemaining = remaining - depositWageringApplied;
+      } else if (
+        historyEntry?.type === 'cancel' &&
+        Number(historyEntry?.wageringApplied || 0) > 0
+      ) {
+        updates.depositWageringRemaining =
+          Math.max(0, Number(data.depositWageringRemaining || 0)) +
+          Number(historyEntry.wageringApplied);
       }
-    } else if (
-      historyEntry?.type === 'cancel' &&
-      Number(historyEntry?.wageringApplied || 0) > 0
-    ) {
-      updates.depositWageringRemaining =
-        Math.max(0, Number(data.depositWageringRemaining || 0)) +
-        Number(historyEntry.wageringApplied);
+
+      // ONLY increment gamesWon when the transaction is a win.
+      // Do NOT increment gamesPlayed here.
+      if (historyEntry?.type === 'win') {
+        updates.gamesWon = Number(data.gamesWon || 0) + 1;
+      }
+
+      return updates;
+    });
+
+    if (!result.committed) {
+      throw new Error(`Could not safely update balance for player ${playerId}`);
     }
 
-    // ONLY increment gamesWon when the transaction is a win.
-    // Do NOT increment gamesPlayed here.
-    if (historyEntry?.type === 'win') {
-      updates.gamesWon =
-        Number(data.gamesWon || 0) + 1;
-    }
-
-await ref.update(updates);
+    const updatedPlayer = result.snapshot.val();
 
 // Keep player cache synchronized with Firebase
 if (!this._playerCache) {
@@ -592,14 +593,12 @@ if (!this._playerCache) {
 }
 
 this._playerCache.set(String(playerId), {
-  ...data,
-  ...updates
+  ...updatedPlayer
 });
 
 return {
   id: playerId,
-  ...data,
-  ...updates,
+  ...updatedPlayer,
   depositWageringApplied
 };
 }
