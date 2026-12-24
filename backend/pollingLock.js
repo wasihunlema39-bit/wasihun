@@ -109,8 +109,15 @@ function startPollingWithLease(bot, botName) {
       try {
         await bot.startPolling();
       } catch (startError) {
-        polling = false;
-        await releaseLease();
+        const message = String(startError && startError.message || '');
+        const isTelegramConflict =
+          startError && startError.code === 'ETELEGRAM' &&
+          /409 Conflict/.test(message);
+
+        // A 409 means another getUpdates request is still active. Keep this
+        // lease until it expires; releasing it here lets a second instance
+        // acquire immediately and creates a repeated polling-conflict loop.
+        await stopOwnedPolling(!isTelegramConflict);
         throw startError;
       }
       retryDelay = RETRY_MS;
