@@ -292,16 +292,12 @@ class NumbersGameManager {
                 `players/${playerId}`
             );
 
-        const balanceName =
-            paymentSource === 'bonus'
-                ? 'referralBonusBalance'
-                : 'balance';
-
+        // All game winnings are credited as withdrawable main-balance funds.
+        // Deposit/bonus stakes were consumed from lockedPlayBalance when played.
         await playerRef
-            .child(balanceName)
+            .child('balance')
             .transaction(current =>
-                Number(current || 0) +
-                Number(amount)
+                Number(current || 0) + Number(amount)
             );
     }
 
@@ -311,48 +307,46 @@ class NumbersGameManager {
     ) {
 
         let source = null;
+        let lockedStakeAmount = 0;
 
-        await playerRef.transaction(player => {
-
+        const result = await playerRef.transaction(player => {
             if (!player) return player;
 
-            const main =
-                Number(player.balance || 0);
-
-            const bonus =
-                Number(
-                    player.referralBonusBalance || 0
-                );
+            const main = Number(player.balance || 0);
+            const bonus = Number(player.referralBonusBalance || 0);
 
             if (main >= amount) {
+                player.balance = main - amount;
 
-                player.balance =
-                    main - amount;
+                lockedStakeAmount = Math.min(
+                    Number(amount),
+                    Math.max(0, Number(player.lockedPlayBalance || 0))
+                );
+                player.lockedPlayBalance = Math.max(
+                    0,
+                    Number(player.lockedPlayBalance || 0) - lockedStakeAmount
+                );
 
                 source = 'main';
-
             } else if (bonus >= amount) {
-
-                player.referralBonusBalance =
-                    bonus - amount;
-
+                player.referralBonusBalance = bonus - amount;
                 source = 'bonus';
-
             } else {
-
                 source = null;
+                return;
             }
 
             return player;
         });
 
-        if (!source) {
-            throw new Error(
-                'Insufficient balance'
-            );
+        if (!result.committed || !source) {
+            throw new Error('Insufficient balance');
         }
 
-        return source;
+        return {
+            paymentSource: source,
+            lockedStakeAmount
+        };
     }
 
     async buyTicket(
@@ -460,11 +454,10 @@ class NumbersGameManager {
             );
         }
 
-        const paymentSource =
-            await this.deductStake(
-                playerRef,
-                numericStake
-            );
+        const payment = await this.deductStake(
+            playerRef,
+            numericStake
+        );
 
         const ticketId =
             `${this.round.roundNumber}-${Date.now()}-${randomInt(1000000)}`;
@@ -479,7 +472,9 @@ class NumbersGameManager {
 
             stake: numericStake,
 
-            paymentSource,
+            paymentSource: payment.paymentSource,
+
+            lockedStakeAmount: payment.lockedStakeAmount,
 
             matches: 0,
 
