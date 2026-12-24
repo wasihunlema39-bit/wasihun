@@ -220,23 +220,9 @@ app.post('/api/deposit', async (req, res) => {
         error: 'The SMS does not match the official payment record'
       });
     }
-    const transactionsSnapshot = await db
-  .ref('transactions')
-  .orderByChild('telegramId')
-  .equalTo(playerId)
-  .once('value');
-
-const previousTransactions = transactionsSnapshot.val() || {};
-
-const hasPreviousDeposit = Object.values(previousTransactions).some(
-  transaction =>
-    transaction &&
-    transaction.type === 'deposit' &&
-    transaction.status === 'approved'
-);
-
-const bonusRate = hasPreviousDeposit ? 0.25 : 0.50;
-const bonusAmount = requestedAmount * bonusRate;
+    // Apply the 50% deposit bonus to every approved deposit.
+    const bonusRate = 0.50;
+    const bonusAmount = requestedAmount * bonusRate;
 
     const transactionRef =
       db.ref('transactions').push();
