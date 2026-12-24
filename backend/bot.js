@@ -327,30 +327,32 @@ async function processWithdrawal(text, smsData) {
   let remainingBalance = 0;
 
   if (source === 'main') {
-
-    const result =
-      await playerRef.child('balance').transaction(
-        current => {
-          const balance =
-            Number(current || 0);
-
-          if (balance < amount) {
-            return;
+    if (transaction.balanceDeducted === true) {
+      // The withdrawal request already reserved the player's balance.
+      // Do not deduct it a second time when the bank SMS confirms payment.
+      const balanceSnapshot = await playerRef.child('balance').once('value');
+      remainingBalance = Number(balanceSnapshot.val() || 0);
+    } else {
+      // Backward compatibility for older pending withdrawals that were
+      // created without reserving the balance at request time.
+      const result =
+        await playerRef.child('balance').transaction(
+          current => {
+            const balance = Number(current || 0);
+            if (balance < amount) return;
+            return balance - amount;
           }
+        );
 
-          return balance - amount;
-        }
-      );
+      if (!result.committed) {
+        console.log(
+          `❌ Insufficient main balance: ${transaction.telegramId}`
+        );
+        return false;
+      }
 
-    if (!result.committed) {
-      console.log(
-        `❌ Insufficient main balance: ${transaction.telegramId}`
-      );
-      return false;
+      remainingBalance = Number(result.snapshot.val() || 0);
     }
-
-    remainingBalance =
-      Number(result.snapshot.val() || 0);
   }
 
   else if (source === 'referral') {
