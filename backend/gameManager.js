@@ -557,6 +557,26 @@ async getOrCreatePlayer(playerId, name, username = '') {
       history
     };
 
+    // Apply rollover only to real-player stakes paid from main balance.
+    let depositWageringApplied = 0;
+    if (
+      historyEntry?.type === 'join' &&
+      historyEntry?.paymentSource === 'main'
+    ) {
+      const remaining = Math.max(0, Number(data.depositWageringRemaining || 0));
+      depositWageringApplied = Math.min(Math.abs(Number(delta || 0)), remaining);
+      if (depositWageringApplied > 0) {
+        updates.depositWageringRemaining = remaining - depositWageringApplied;
+      }
+    } else if (
+      historyEntry?.type === 'cancel' &&
+      Number(historyEntry?.wageringApplied || 0) > 0
+    ) {
+      updates.depositWageringRemaining =
+        Math.max(0, Number(data.depositWageringRemaining || 0)) +
+        Number(historyEntry.wageringApplied);
+    }
+
     // ONLY increment gamesWon when the transaction is a win.
     // Do NOT increment gamesPlayed here.
     if (historyEntry?.type === 'win') {
@@ -579,7 +599,8 @@ this._playerCache.set(String(playerId), {
 return {
   id: playerId,
   ...data,
-  ...updates
+  ...updates,
+  depositWageringApplied
 };
 }
 
@@ -641,9 +662,11 @@ const bonusBalance = Number(player.referralBonusBalance || 0);
 
 let paymentSource = null;
 
+let wageringApplied = 0;
+
 if (mainBalance >= totalFee) {
   // Main balance pays the entire fee
-  await this.updatePlayerBalance(player.id, -totalFee, {
+  const updatedMainPlayer = await this.updatePlayerBalance(player.id, -totalFee, {
     type: 'join',
     roomId,
     amount: -totalFee,
@@ -651,6 +674,7 @@ if (mainBalance >= totalFee) {
     date: new Date().toISOString(),
   });
 
+  wageringApplied = Number(updatedMainPlayer.depositWageringApplied || 0);
   paymentSource = 'main';
 
 } else if (bonusBalance >= totalFee) {
@@ -675,7 +699,8 @@ room.players.push({
     paymentSource === 'main'
       ? mainBalance - totalFee
       : mainBalance,
-  paymentSource
+  paymentSource,
+  wageringApplied
 });
     room.playerCartelas[player.id] = selected;
     room.pot += totalFee;
@@ -1005,6 +1030,7 @@ if (player.paymentSource === 'bonus') {
     roomId,
     amount: refundAmount,
     paymentSource: 'main',
+    wageringApplied: Number(player.wageringApplied || 0),
     date: new Date().toISOString(),
   });
 }

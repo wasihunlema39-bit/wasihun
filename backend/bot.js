@@ -1413,7 +1413,11 @@ if (
   return;
 }
 
-  // Create approved transaction
+  // Every approved deposit receives a 50% bonus.
+  // The full deposit + bonus is subject to 1x wagering.
+  const bonusAmount = amount * 0.50;
+  const wageringRequired = amount + bonusAmount;
+
   const transactionRef =
     db.ref('transactions').push();
 
@@ -1422,6 +1426,8 @@ if (
     telegramId: tgId,
     type: 'deposit',
     amount: amount,
+    bonusAmount,
+    wageringRequired,
     status: 'approved',
     paymentMethod: method,
     sms: sms,
@@ -1431,18 +1437,24 @@ if (
     confirmedAt: new Date().toISOString()
   });
 
-  // Add money to player's balance
-  const balanceRef = db.ref(
-    `players/${tgId}/balance`
-  );
+  // Credit deposit + bonus and rollover atomically.
+  const depositPlayerRef = db.ref(`players/${tgId}`);
+  const balanceResult = await depositPlayerRef.transaction(current => {
+    if (!current) return current;
+    const currentBalance = Number(current.balance || 0);
+    const currentWagering = Number(current.depositWageringRemaining || 0);
+    return {
+      ...current,
+      balance: currentBalance + wageringRequired,
+      depositWageringRemaining: currentWagering + wageringRequired
+    };
+  });
 
-  const balanceResult =
-    await balanceRef.transaction(
-      balance => Number(balance || 0) + amount
-    );
+  if (!balanceResult.committed) {
+    throw new Error('Could not safely credit deposit and bonus');
+  }
 
-  const newBalance =
-    Number(balanceResult.snapshot.val() || 0);
+  const newBalance = Number(balanceResult.snapshot.val()?.balance || 0);
       
 
   // Mark official SMS as used
@@ -1457,7 +1469,9 @@ if (
   chatId,
   `🧾 *ሂሳብዎ ገብቷል*\n\n` +
   `Receiver phone:  ${player.phone || 'N/A'}\n` +
-  `Amount:          ${amount.toFixed(2)} ETB\n` +
+  `Deposit:         ${amount.toFixed(2)} ETB\n` +
+  `🎁 Bonus (50%):   ${bonusAmount.toFixed(2)} ETB\n` +
+  `Wagering target:  ${wageringRequired.toFixed(2)} ETB\n` +
   `Reference:       ${transactionId}\n\n` +
   `💰 New balance:   ${newBalance.toFixed(2)} ETB`,
   { parse_mode: 'Markdown' }
@@ -1499,8 +1513,11 @@ if (withdrawSessions[chatId]) {
   // ==========================================
   if (session.source === 'main') {
 
-    availableBalance =
-      Number(player.balance || 0);
+    availableBalance = Math.max(
+      0,
+      Number(player.balance || 0) -
+      Number(player.depositWageringRemaining || 0)
+    );
 
   }
 
@@ -1658,8 +1675,11 @@ let availableBalance = 0;
 
 if (session.source === 'main') {
 
-  availableBalance =
-    Number(freshPlayer.balance || 0);
+  availableBalance = Math.max(
+    0,
+    Number(freshPlayer.balance || 0) -
+    Number(freshPlayer.depositWageringRemaining || 0)
+  );
 
 }
 
@@ -1720,7 +1740,9 @@ if (requestedAmount > availableBalance) {
   const balanceField = 'balance';
 
 const newBalance =
-  availableBalance - requestedAmount;
+  session.source === 'main'
+    ? Number(freshPlayer.balance || 0) - requestedAmount
+    : availableBalance - requestedAmount;
 
 await playerRef
   .child(balanceField)
