@@ -220,23 +220,9 @@ app.post('/api/deposit', async (req, res) => {
         error: 'The SMS does not match the official payment record'
       });
     }
-    const transactionsSnapshot = await db
-  .ref('transactions')
-  .orderByChild('telegramId')
-  .equalTo(playerId)
-  .once('value');
-
-const previousTransactions = transactionsSnapshot.val() || {};
-
-const hasPreviousDeposit = Object.values(previousTransactions).some(
-  transaction =>
-    transaction &&
-    transaction.type === 'deposit' &&
-    transaction.status === 'approved'
-);
-
-const bonusRate = hasPreviousDeposit ? 0.25 : 0.50;
-const bonusAmount = requestedAmount * bonusRate;
+    // All approved deposits receive a 50% bonus and a 1x rollover.
+    const bonusAmount = requestedAmount * 0.50;
+    const wageringRequired = requestedAmount + bonusAmount;
 
     const transactionRef =
       db.ref('transactions').push();
@@ -246,6 +232,8 @@ const bonusAmount = requestedAmount * bonusRate;
       telegramId: playerId,
       type: 'deposit',
       amount: requestedAmount,
+      bonusAmount,
+      wageringRequired,
       status: 'approved',
       paymentMethod: method || 'unknown',
       sms: sms,
@@ -254,27 +242,27 @@ const bonusAmount = requestedAmount * bonusRate;
       createdAt: new Date().toISOString(),
       confirmedAt: new Date().toISOString()
     });
-    const bonusRef =
-  db.ref(`players/${playerId}/referralBonusBalance`);
+    // Credit deposit + bonus to main balance and add rollover atomically.
+    // The separate referral bonus balance is deliberately left unchanged.
+    const depositPlayerRef = db.ref(`players/${playerId}`);
+    const balanceResult = await depositPlayerRef.transaction(current => {
+      if (!current) return current;
+      return {
+        ...current,
+        balance: Number(current.balance || 0) + wageringRequired,
+        depositWageringRemaining:
+          Number(current.depositWageringRemaining || 0) + wageringRequired
+      };
+    });
 
-const bonusResult =
-  await bonusRef.transaction(
-    bonus => Number(bonus || 0) + bonusAmount
-  );
+    if (!balanceResult.committed) {
+      throw new Error('Could not safely credit deposit and bonus');
+    }
 
-const newBonusBalance =
-  Number(bonusResult.snapshot.val() || 0);
-
-    const balanceRef =
-      db.ref(`players/${playerId}/balance`);
-
-    const balanceResult =
-      await balanceRef.transaction(
-        balance => Number(balance || 0) + requestedAmount
-      );
-
-    const newBalance =
-      Number(balanceResult.snapshot.val() || 0);
+    const newBalance = Number(balanceResult.snapshot.val()?.balance || 0);
+    const newBonusBalance = Number(
+      balanceResult.snapshot.val()?.referralBonusBalance || 0
+    );
 
     await db
       .ref(`officialDeposits/${transactionId}`)
@@ -291,6 +279,7 @@ const newBonusBalance =
   transactionId: transactionId,
   newBalance: newBalance,
   bonusAmount: bonusAmount,
+  wageringRequired: wageringRequired,
   newBonusBalance: newBonusBalance
 });
 
@@ -363,10 +352,23 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    // Cancel this withdrawal attempt only when the player has fewer than 4 completed games.
-    // This does not restrict the account or prevent the player from playing.
+    const currentBalance = Number(player.balance || 0);
+    const depositWageringRemaining = Math.max(
+      0,
+      Number(player.depositWageringRemaining || 0)
+    );
+    const withdrawableBalance = Math.max(
+      0,
+      currentBalance - depositWageringRemaining
+    );
+
+    // Allow a player to withdraw unlocked winnings after a win, even before
+    // the legacy four-game threshold. Keep that threshold if no winnings are free.
     const gamesPlayed = Number(player.gamesPlayed ?? player.games_played ?? 0);
-    if (!Number.isFinite(gamesPlayed) || gamesPlayed < 4) {
+    if (
+      (!Number.isFinite(gamesPlayed) || gamesPlayed < 4) &&
+      withdrawableBalance <= 0
+    ) {
       return res.status(400).json({
         success: false,
         cancelled: true,
@@ -376,7 +378,14 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    const currentBalance = Number(player.balance || 0);
+    if (requestedAmount > withdrawableBalance) {
+      return res.status(400).json({
+        success: false,
+        message: `Only ${withdrawableBalance.toFixed(2)} Br is currently withdrawable. Deposit and bonus wagering is still in progress.`,
+        withdrawableBalance,
+        depositWageringRemaining
+      });
+    }
 
     if (currentBalance - requestedAmount < 50) {
       return res.status(400).json({
