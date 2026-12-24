@@ -54,7 +54,7 @@ const ROOMS_CONFIG = [
   { id: '20br', name: '20 Br Room', entryFee: 20 },
 ];
 
-const COUNTDOWN_SECONDS = 30;
+const COUNTDOWN_SECONDS = 10;
 const DRAW_INTERVAL_MS  = 4000;
 const WINNER_SHARE = 0.80;
 
