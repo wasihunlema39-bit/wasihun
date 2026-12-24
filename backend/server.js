@@ -245,7 +245,6 @@ app.post('/api/deposit', async (req, res) => {
 
     // Deposit and bonus are playable, but remain locked from withdrawal
     // until used as game stakes. Winnings are credited separately as withdrawable.
-    const playerRef = db.ref(`players/${playerId}`);
     const depositCredit = requestedAmount + bonusAmount;
     const balanceResult = await playerRef.transaction(player => {
       if (!player) return player;
