@@ -538,30 +538,41 @@ async getOrCreatePlayer(playerId, name, username = '') {
   if (this.db) {
 
     const ref = this.db.ref(`players/${playerId}`);
+    let appliedLockedAmount = 0;
+
     const result = await ref.transaction(current => {
       if (!current) return current;
 
-      current.balance =
-        Number(current.balance || 0) + Number(delta || 0);
+      const currentBalance = Number(current.balance || 0);
+      const change = Number(delta || 0);
 
-      const lockedAmount = Math.max(
-        0,
-        Number(historyEntry?.lockedAmount || 0)
-      );
+      if (historyEntry?.type === 'join' && currentBalance < Math.abs(change)) {
+        return;
+      }
 
-      if (historyEntry?.type === 'join' && lockedAmount > 0) {
+      current.balance = currentBalance + change;
+
+      if (historyEntry?.type === 'join') {
+        appliedLockedAmount = Math.min(
+          Math.abs(change),
+          Math.max(0, Number(current.lockedPlayBalance || 0))
+        );
         current.lockedPlayBalance = Math.max(
           0,
-          Number(current.lockedPlayBalance || 0) - lockedAmount
+          Number(current.lockedPlayBalance || 0) - appliedLockedAmount
         );
-      } else if (historyEntry?.type === 'cancel' && lockedAmount > 0) {
+      } else if (historyEntry?.type === 'cancel') {
+        appliedLockedAmount = Math.max(
+          0,
+          Number(historyEntry?.lockedAmount || 0)
+        );
         current.lockedPlayBalance =
-          Number(current.lockedPlayBalance || 0) + lockedAmount;
+          Number(current.lockedPlayBalance || 0) + appliedLockedAmount;
       }
 
       current.history = [
         ...(current.history || []),
-        historyEntry
+        { ...historyEntry, lockedAmount: appliedLockedAmount }
       ];
 
       if (historyEntry?.type === 'win') {
@@ -585,7 +596,8 @@ async getOrCreatePlayer(playerId, name, username = '') {
 
     return {
       id: playerId,
-      ...updatedPlayer
+      ...updatedPlayer,
+      lockedAmount: appliedLockedAmount
     };
 }
 
@@ -650,19 +662,14 @@ let lockedStakeAmount = 0;
 
 if (mainBalance >= totalFee) {
   // Main balance pays the fee; consume locked deposit funds first.
-  lockedStakeAmount = Math.min(
-    totalFee,
-    Math.max(0, Number(player.lockedPlayBalance || 0))
-  );
-
-  await this.updatePlayerBalance(player.id, -totalFee, {
+  const balanceUpdate = await this.updatePlayerBalance(player.id, -totalFee, {
     type: 'join',
     roomId,
     amount: -totalFee,
-    lockedAmount: lockedStakeAmount,
     paymentSource: 'main',
     date: new Date().toISOString(),
   });
+  lockedStakeAmount = Number(balanceUpdate.lockedAmount || 0);
 
   paymentSource = 'main';
 
