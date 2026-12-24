@@ -243,18 +243,24 @@ app.post('/api/deposit', async (req, res) => {
       confirmedAt: new Date().toISOString()
     });
 
-    // Deposit bonus is part of the player's main playable balance.
-    // The withdrawal route still requires at least 4 completed games.
-    const balanceRef =
-      db.ref(`players/${playerId}/balance`);
+    // Deposit and bonus are playable, but remain locked from withdrawal
+    // until used as game stakes. Winnings are credited separately as withdrawable.
+    const playerRef = db.ref(`players/${playerId}`);
+    const depositCredit = requestedAmount + bonusAmount;
+    const balanceResult = await playerRef.transaction(player => {
+      if (!player) return player;
+      player.balance = Number(player.balance || 0) + depositCredit;
+      player.lockedPlayBalance =
+        Number(player.lockedPlayBalance || 0) + depositCredit;
+      return player;
+    });
 
-    const balanceResult =
-      await balanceRef.transaction(
-        balance => Number(balance || 0) + requestedAmount + bonusAmount
-      );
+    if (!balanceResult.committed) {
+      throw new Error('Could not credit deposit and locked play balance');
+    }
 
     const newBalance =
-      Number(balanceResult.snapshot.val() || 0);
+      Number(balanceResult.snapshot.child('balance').val() || 0);
 
     // Keep the legacy referral-bonus balance unchanged for older rewards.
     const legacyBonusSnapshot = await db
@@ -351,31 +357,36 @@ app.post('/api/withdraw', async (req, res) => {
       });
     }
 
-    // Cancel this withdrawal attempt only when the player has fewer than 4 completed games.
-    // This does not restrict the account or prevent the player from playing.
-    const gamesPlayed = Number(player.gamesPlayed ?? player.games_played ?? 0);
-    if (!Number.isFinite(gamesPlayed) || gamesPlayed < 4) {
+    // Only winnings and other unlocked funds can be withdrawn.
+    // Deposits and bonuses stay locked until their value is used to play.
+    let availableToWithdraw = 0;
+    let newBalance = 0;
+    const withdrawalResult = await playerRef.transaction(current => {
+      if (!current) return current;
+
+      const currentBalance = Number(current.balance || 0);
+      const lockedBalance = Math.max(
+        0,
+        Number(current.lockedPlayBalance || 0)
+      );
+      availableToWithdraw = Math.max(0, currentBalance - lockedBalance);
+
+      if (requestedAmount > availableToWithdraw) {
+        return; // Abort: requested amount includes unplayed funds.
+      }
+
+      current.balance = currentBalance - requestedAmount;
+      newBalance = current.balance;
+      return current;
+    });
+
+    if (!withdrawalResult.committed) {
       return res.status(400).json({
         success: false,
-        cancelled: true,
-        message: 'ገንዘብ ለማውጣት ከመጠየቅዎ በፊት ቢያንስ 4 ጨዋታዎችን መጫወት አለብዎት።',
-        gamesPlayed: Math.max(0, Number.isFinite(gamesPlayed) ? gamesPlayed : 0),
-        requiredGames: 4
+        message: 'You can withdraw only winnings. Your deposit and bonus must be played first.',
+        availableToWithdraw
       });
     }
-
-    const currentBalance = Number(player.balance || 0);
-
-    if (currentBalance - requestedAmount < 50) {
-      return res.status(400).json({
-        success: false,
-        message: 'You must leave at least 50 Br in your balance'
-      });
-    }
-
-    const newBalance = currentBalance - requestedAmount;
-
-    await playerRef.child('balance').set(newBalance);
 
     const transactionRef = db.ref('transactions').push();
 
