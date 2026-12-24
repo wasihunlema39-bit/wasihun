@@ -9,7 +9,8 @@ const INSTANCE_ID = [
   crypto.randomBytes(8).toString('hex')
 ].join(':');
 
-const LEASE_MS = 60000;
+// Keep the old instance's polling lease long enough for Render's overlapping deploy drain.
+const LEASE_MS = 120000;
 const HEARTBEAT_MS = 15000;
 const RETRY_MS = 15000;
 
