@@ -246,6 +246,8 @@ const bonusAmount = requestedAmount * bonusRate;
       telegramId: playerId,
       type: 'deposit',
       amount: requestedAmount,
+      bonusAmount: bonusAmount,
+      bonusCreditedTo: 'balance',
       status: 'approved',
       paymentMethod: method || 'unknown',
       sms: sms,
@@ -254,27 +256,27 @@ const bonusAmount = requestedAmount * bonusRate;
       createdAt: new Date().toISOString(),
       confirmedAt: new Date().toISOString()
     });
-    const bonusRef =
-  db.ref(`players/${playerId}/referralBonusBalance`);
 
-const bonusResult =
-  await bonusRef.transaction(
-    bonus => Number(bonus || 0) + bonusAmount
-  );
-
-const newBonusBalance =
-  Number(bonusResult.snapshot.val() || 0);
-
+    // Deposit bonus is part of the player's main playable balance.
+    // The withdrawal route still requires at least 4 completed games.
     const balanceRef =
       db.ref(`players/${playerId}/balance`);
 
     const balanceResult =
       await balanceRef.transaction(
-        balance => Number(balance || 0) + requestedAmount
+        balance => Number(balance || 0) + requestedAmount + bonusAmount
       );
 
     const newBalance =
       Number(balanceResult.snapshot.val() || 0);
+
+    // Keep the legacy referral-bonus balance unchanged for older rewards.
+    const legacyBonusSnapshot = await db
+      .ref(`players/${playerId}/referralBonusBalance`)
+      .once('value');
+
+    const newBonusBalance =
+      Number(legacyBonusSnapshot.val() || 0);
 
     await db
       .ref(`officialDeposits/${transactionId}`)
