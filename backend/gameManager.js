@@ -1227,12 +1227,6 @@ room.winner = {
     }
 
 
-// ALWAYS schedule reset immediately
-setTimeout(() => {
-  console.log(`🔄 AUTO RESET: ${room.id}`);
-  this._resetRoom(room);
-}, 5000);
-
 // Credit winner to the same balance used to enter the game
 if (player.paymentSource === 'bonus') {
   // Bonus-funded game → winnings go back to bonus balance
@@ -1280,6 +1274,22 @@ await this.db.ref(
 
 
 }
+
+// Keep the winner visible until all balance and leaderboard writes finish.
+// Then give clients time to display the result before starting the next round.
+const completedWinnerId = String(playerId);
+const completedCartelaId = String(cartelaId);
+clearTimeout(room._resetTimer);
+room._resetTimer = setTimeout(() => {
+  if (
+    room.status === 'winner' &&
+    String(room.winner?.playerId) === completedWinnerId &&
+    String(room.winner?.cartelaId) === completedCartelaId
+  ) {
+    console.log(`🔄 AUTO RESET: ${room.id}`);
+    this._resetRoom(room);
+  }
+}, 10000);
 
     return room.toJSON();
   }
