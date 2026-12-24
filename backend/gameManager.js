@@ -538,49 +538,55 @@ async getOrCreatePlayer(playerId, name, username = '') {
   if (this.db) {
 
     const ref = this.db.ref(`players/${playerId}`);
-    const snap = await ref.once('value');
+    const result = await ref.transaction(current => {
+      if (!current) return current;
 
-    if (!snap.exists()) {
-      throw new Error(`Player ${playerId} not found`);
+      current.balance =
+        Number(current.balance || 0) + Number(delta || 0);
+
+      const lockedAmount = Math.max(
+        0,
+        Number(historyEntry?.lockedAmount || 0)
+      );
+
+      if (historyEntry?.type === 'join' && lockedAmount > 0) {
+        current.lockedPlayBalance = Math.max(
+          0,
+          Number(current.lockedPlayBalance || 0) - lockedAmount
+        );
+      } else if (historyEntry?.type === 'cancel' && lockedAmount > 0) {
+        current.lockedPlayBalance =
+          Number(current.lockedPlayBalance || 0) + lockedAmount;
+      }
+
+      current.history = [
+        ...(current.history || []),
+        historyEntry
+      ];
+
+      if (historyEntry?.type === 'win') {
+        current.gamesWon = Number(current.gamesWon || 0) + 1;
+      }
+
+      return current;
+    });
+
+    if (!result.committed || !result.snapshot.exists()) {
+      throw new Error(`Player ${playerId} not found or balance update failed`);
     }
 
-    const data = snap.val();
+    const updatedPlayer = result.snapshot.val();
 
-    const balance =
-      Number(data.balance || 0) + Number(delta || 0);
+    if (!this._playerCache) {
+      this._playerCache = new Map();
+    }
 
-    const history =
-      [...(data.history || []), historyEntry];
+    this._playerCache.set(String(playerId), updatedPlayer);
 
-    const updates = {
-      balance,
-      history
+    return {
+      id: playerId,
+      ...updatedPlayer
     };
-
-    // ONLY increment gamesWon when the transaction is a win.
-    // Do NOT increment gamesPlayed here.
-    if (historyEntry?.type === 'win') {
-      updates.gamesWon =
-        Number(data.gamesWon || 0) + 1;
-    }
-
-await ref.update(updates);
-
-// Keep player cache synchronized with Firebase
-if (!this._playerCache) {
-  this._playerCache = new Map();
-}
-
-this._playerCache.set(String(playerId), {
-  ...data,
-  ...updates
-});
-
-return {
-  id: playerId,
-  ...data,
-  ...updates
-};
 }
 
 // ─────────────────────────────────────────────
@@ -640,13 +646,20 @@ const mainBalance = Number(player.balance || 0);
 const bonusBalance = Number(player.referralBonusBalance || 0);
 
 let paymentSource = null;
+let lockedStakeAmount = 0;
 
 if (mainBalance >= totalFee) {
-  // Main balance pays the entire fee
+  // Main balance pays the fee; consume locked deposit funds first.
+  lockedStakeAmount = Math.min(
+    totalFee,
+    Math.max(0, Number(player.lockedPlayBalance || 0))
+  );
+
   await this.updatePlayerBalance(player.id, -totalFee, {
     type: 'join',
     roomId,
     amount: -totalFee,
+    lockedAmount: lockedStakeAmount,
     paymentSource: 'main',
     date: new Date().toISOString(),
   });
@@ -675,7 +688,8 @@ room.players.push({
     paymentSource === 'main'
       ? mainBalance - totalFee
       : mainBalance,
-  paymentSource
+  paymentSource,
+  lockedStakeAmount
 });
     room.playerCartelas[player.id] = selected;
     room.pot += totalFee;
@@ -1004,6 +1018,7 @@ if (player.paymentSource === 'bonus') {
     type: 'cancel',
     roomId,
     amount: refundAmount,
+    lockedAmount: Number(player.lockedStakeAmount || 0),
     paymentSource: 'main',
     date: new Date().toISOString(),
   });
@@ -1227,30 +1242,16 @@ room.winner = {
     }
 
 
-// Credit winner to the same balance used to enter the game
-if (player.paymentSource === 'bonus') {
-  // Bonus-funded game → winnings go back to bonus balance
-  if (this.db) {
-    const bonusRef = this.db.ref(
-      `players/${playerId}/referralBonusBalance`
-    );
-
-    const snapshot = await bonusRef.once('value');
-    const currentBonus = Number(snapshot.val() || 0);
-
-    await bonusRef.set(currentBonus + winAmt);
-  }
-} else {
-  // Main-funded game → winnings go back to main balance
-  await this.updatePlayerBalance(playerId, winAmt, {
-    type: 'win',
-    roomId,
-    amount: winAmt,
-    cartelaId,
-    paymentSource: 'main',
-    date: new Date().toISOString()
-  });
-}
+// Credit winnings to main balance as withdrawable funds.
+// The original stake has already been consumed from lockedPlayBalance.
+await this.updatePlayerBalance(playerId, winAmt, {
+  type: 'win',
+  roomId,
+  amount: winAmt,
+  cartelaId,
+  paymentSource: 'main',
+  date: new Date().toISOString()
+});
 
 // Store in Firebase
 if (this.db) {
