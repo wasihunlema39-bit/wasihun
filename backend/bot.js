@@ -1740,7 +1740,9 @@ if (requestedAmount > availableBalance) {
   const balanceField = 'balance';
 
 const newBalance =
-  Number(freshPlayer.balance || 0) - requestedAmount;
+  session.source === 'main'
+    ? Number(freshPlayer.balance || 0) - requestedAmount
+    : availableBalance - requestedAmount;
 
 await playerRef
   .child(balanceField)
