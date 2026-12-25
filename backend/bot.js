@@ -2465,7 +2465,7 @@ https://t.me/DjBingo_bot
 
 const promoMessage = `🇪🇹DJ BINGO — ልዩ የጨዋታ ተሞክሮ!🇪🇹
 
-💸 ከ750 ብር በላይ ደራሽ ያለው ታላቅ የBINGO ቤተሰብ
+🔵 ከ750 ብር በላይ ደራሽ ያለው ታላቅ የBINGO ቤተሰብ 🔵
 
 💸 አስተማማኝ ዊዝድራው
 
