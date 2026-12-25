@@ -200,8 +200,8 @@ const SIMULATOR_SCHEDULES = {
 ],
 
 '10br': [
-  { start: '12:21', end: '14:36', counts: [57, 58, 59] },
-  { start: '14:36', end: '19:36', counts: [66, 67, 68] },
+  { start: '12:21', end: '14:36', counts: [82, 83, 84] },
+  { start: '14:36', end: '01:41', counts: [94, 95, 96] },
   { start: '19:36', end: '21:20', counts: [41, 42, 43] },
   { start: '21:20', end: '01:41', counts: [6, 7, 8] },
   { start: '01:41', end: '12:41', counts: [11, 12, 13] }
