@@ -16,6 +16,7 @@ const RETRY_MS = 15000;
 
 function startPollingWithLease(bot, botName) {
   const lockRef = db.ref('_runtime/pollingLocks/' + botName);
+  console.log('[' + botName + '] polling diagnostics:', JSON.stringify({ instance: INSTANCE_ID, hostname: process.env.HOSTNAME || null, renderInstance: process.env.RENDER_INSTANCE_ID || null, renderService: process.env.RENDER_SERVICE_ID || null, renderDeploy: process.env.RENDER_GIT_COMMIT || null, pid: process.pid }));
   let polling = false;
   let acquiring = false;
   let stopping = null;
@@ -66,6 +67,7 @@ function startPollingWithLease(bot, botName) {
       // The replacement instance must wait for the old process's lease TTL,
       // rather than polling while Render is still draining the old instance.
       if (release) await releaseLease();
+      console.log('[' + botName + '] polling stop completed:', JSON.stringify({ instance: INSTANCE_ID, releaseLease: release, wasPolling: polling }));
     })();
     try {
       await stopping;
@@ -100,6 +102,7 @@ function startPollingWithLease(bot, botName) {
       }, undefined, false);
 
       const lock = result.snapshot && result.snapshot.val();
+      console.log('[' + botName + '] polling lease acquisition:', JSON.stringify({ instance: INSTANCE_ID, committed: result.committed, currentOwner: lock && lock.owner || null, expiresAt: lock && lock.expiresAt || null, acquiredByThisInstance: !!(result.committed && lock && lock.owner === INSTANCE_ID) }));
       if (!result.committed || !lock || lock.owner !== INSTANCE_ID) {
         scheduleAcquire();
         return;
@@ -137,7 +140,7 @@ function startPollingWithLease(bot, botName) {
 
   bot.on('polling_error', error => {
     const message = String(error && error.message || '');
-    console.error('[' + botName + '] polling error:', error && error.code || 'UNKNOWN', message);
+    console.error('[' + botName + '] polling error:', JSON.stringify({ instance: INSTANCE_ID, pid: process.pid, code: error && error.code || 'UNKNOWN', message }));
     if (error && error.code === 'ETELEGRAM' && /409 Conflict/.test(message)) {
       // A 409 can mean Telegram still has the previous long poll in flight.
       // Keep this lease until its TTL expires so another instance cannot start too early.
