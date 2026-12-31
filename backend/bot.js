@@ -327,30 +327,25 @@ async function processWithdrawal(text, smsData) {
   let remainingBalance = 0;
 
   if (source === 'main') {
+    if (transaction.balanceDeducted === true) {
+      // The withdrawal request already reserved the balance.
+      // Do not deduct it again when the bank SMS confirms payment.
+      const balanceSnapshot = await playerRef.child('balance').once('value');
+      remainingBalance = Number(balanceSnapshot.val() || 0);
+    } else {
+      // Backward compatibility for older pending withdrawals.
+      const result = await playerRef.child('balance').transaction(current => {
+        const balance = Number(current || 0);
+        if (balance < amount) return;
+        return balance - amount;
+      });
 
-    const result =
-      await playerRef.child('balance').transaction(
-        current => {
-          const balance =
-            Number(current || 0);
-
-          if (balance < amount) {
-            return;
-          }
-
-          return balance - amount;
-        }
-      );
-
-    if (!result.committed) {
-      console.log(
-        `❌ Insufficient main balance: ${transaction.telegramId}`
-      );
-      return false;
+      if (!result.committed) {
+        console.log(`❌ Insufficient main balance: ${transaction.telegramId}`);
+        return false;
+      }
+      remainingBalance = Number(result.snapshot.val() || 0);
     }
-
-    remainingBalance =
-      Number(result.snapshot.val() || 0);
   }
 
   else if (source === 'referral') {
@@ -1413,15 +1408,19 @@ if (
   return;
 }
 
-  // Create approved transaction
-  const transactionRef =
-    db.ref('transactions').push();
+  // Apply the 50% deposit bonus to the main balance only.
+  const bonusAmount = Math.round(amount * 0.50 * 100) / 100;
+  const depositCredit = Math.round((amount + bonusAmount) * 100) / 100;
 
+  const transactionRef = db.ref('transactions').push();
   await transactionRef.set({
     playerId: tgId,
     telegramId: tgId,
     type: 'deposit',
     amount: amount,
+    bonusAmount,
+    bonusCreditedTo: 'balance',
+    lockedPlayAmount: depositCredit,
     status: 'approved',
     paymentMethod: method,
     sms: sms,
@@ -1431,18 +1430,24 @@ if (
     confirmedAt: new Date().toISOString()
   });
 
-  // Add money to player's balance
-  const balanceRef = db.ref(
-    `players/${tgId}/balance`
-  );
+  // Credit deposit + bonus and lock both from withdrawal until played.
+  const depositPlayerRef = db.ref(`players/${tgId}`);
+  const balanceResult = await depositPlayerRef.transaction(current => {
+    if (!current) return current;
+    current.balance = Math.round(
+      (Number(current.balance || 0) + depositCredit) * 100
+    ) / 100;
+    current.lockedPlayBalance = Math.round(
+      (Number(current.lockedPlayBalance || 0) + depositCredit) * 100
+    ) / 100;
+    return current;
+  });
 
-  const balanceResult =
-    await balanceRef.transaction(
-      balance => Number(balance || 0) + amount
-    );
+  if (!balanceResult.committed) {
+    throw new Error('Could not safely credit deposit and bonus');
+  }
 
-  const newBalance =
-    Number(balanceResult.snapshot.val() || 0);
+  const newBalance = Number(balanceResult.snapshot.child('balance').val() || 0);
       
 
   // Mark official SMS as used
@@ -1498,10 +1503,11 @@ if (withdrawSessions[chatId]) {
   // NO 10-WIN REQUIREMENT
   // ==========================================
   if (session.source === 'main') {
-
-    availableBalance =
-      Number(player.balance || 0);
-
+    availableBalance = Math.max(
+      0,
+      Number(player.balance || 0) -
+      Number(player.lockedPlayBalance || 0)
+    );
   }
 
   // 
@@ -1657,10 +1663,11 @@ if (!freshPlayer) {
 let availableBalance = 0;
 
 if (session.source === 'main') {
-
-  availableBalance =
-    Number(freshPlayer.balance || 0);
-
+  availableBalance = Math.max(
+    0,
+    Number(freshPlayer.balance || 0) -
+    Number(freshPlayer.lockedPlayBalance || 0)
+  );
 }
 
 else if (session.source === 'referral') {
@@ -1717,14 +1724,24 @@ if (requestedAmount > availableBalance) {
   // CREATE PENDING WITHDRAWAL
   // ----------------------------------------------------------
 
-  const balanceField = 'balance';
+  // Reserve only unlocked main-balance funds, with a fresh atomic check.
+  const withdrawalBalanceResult = await playerRef.transaction(current => {
+    if (!current) return current;
+    const currentBalance = Number(current.balance || 0);
+    const lockedBalance = Math.max(0, Number(current.lockedPlayBalance || 0));
+    const currentlyWithdrawable = Math.max(0, currentBalance - lockedBalance);
+    if (requestedAmount > currentlyWithdrawable) return;
+    current.balance = Math.round((currentBalance - requestedAmount) * 100) / 100;
+    return current;
+  });
 
-const newBalance =
-  availableBalance - requestedAmount;
+  if (!withdrawalBalanceResult.committed) {
+    await bot.sendMessage(chatId, '❌ Insufficient withdrawable balance. Your deposit and bonus must be played first.');
+    delete withdrawSessions[chatId];
+    return;
+  }
 
-await playerRef
-  .child(balanceField)
-  .set(newBalance);
+  const newBalance = Number(withdrawalBalanceResult.snapshot.child('balance').val() || 0);
 
   const transactionRef =
     db.ref('transactions').push();
@@ -1747,7 +1764,7 @@ await playerRef
   
 
   status: 'pending',
-balanceDeducted: true,
+  balanceDeducted: session.source === 'main',
 
   paymentMethod: session.method,
 
@@ -2217,11 +2234,13 @@ async function hasMadeDeposit(telegramId) {
 
 async function handleWithdrawMenu(chatId, player, telegramId) {
   const mainBalance = Number(player.balance || 0);
+  const lockedBalance = Math.max(0, Number(player.lockedPlayBalance || 0));
+  const withdrawableBalance = Math.max(0, mainBalance - lockedBalance);
 
   bot.sendMessage(
     chatId,
     `*ገንዘብ ለማውጣት*\n\n` +
-    `💰 Main balance: ${mainBalance.toFixed(2)} Br\n\n` +
+    `💰 Withdrawable balance: ${withdrawableBalance.toFixed(2)} Br\n\n` +
     `የሚያወጡትን ሂሳብ ይምረጡ 👇`,
     {
       parse_mode: 'Markdown',
