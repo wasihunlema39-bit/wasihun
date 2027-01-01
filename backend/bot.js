@@ -2482,21 +2482,21 @@ https://t.me/DjBingo_bot
 // Broadcast-only change: reads registered player IDs from Firebase.
 // ============================================================
 
-const promoMessage = `🇪🇹DJ BINGO — ልዩ የጨዋታ ተሞክሮ!🇪🇹
+const promoMessage = `🇪🇹🎄 **DJ BINGO** 🎄🇪🇹
 
-🔵 ከ750 ብር በላይ ደራሽ ያለው ታላቅ የBINGO ቤተሰብ 🔵
+🎁✨ **መልካም ገና! የገና ልዩ ቦነስ!** ✨🎁
+
+💸🔥 **50% ዲፖዚት ቦነስ!** 🏆
+
+🎉 በገና በዓል የደስታ ጊዜዎን በDJ BINGO ያሳምሩ!
 
 💸 አስተማማኝ ዊዝድራው
 
-🏆 ዕለታዊ ሽልማቶች
+🎮 ይጫወቱ፣ ያሸንፉ፣ ይዝናኑ!
 
-🥇 ሳምንታዊ ሽልማቶች
+🎁 [JOIN DJ BINGO NOW](https://t.me/djbingo_bot)
 
-🎁 የተለያዩ ቦነሶች
-
-👉 [DJ BINGO — JOIN HERE](http://t.me/djbingo_bot)
-
-🔥 DJ BINGO — ይጫወቱ፣ ያሸንፉ፣ ይዝናኑ! 🔥`;
+🔥👑 **DJ BINGO — ደስታው እዚህ ነው!** 👑🔥`;
 
 let lastPromoSlot = '';
 let promoBroadcastRunning = false;
@@ -2557,7 +2557,7 @@ setInterval(async () => {
 
         try {
           // Plain text preserves the exact approved message without old formatting.
-          await bot.sendMessage(chatId, promoMessage);
+          await bot.sendMessage(chatId, promoMessage, { parse_mode: 'Markdown' });
           sent++;
           // Stay below Telegram's normal per-bot broadcast rate.
           await new Promise(resolve => setTimeout(resolve, 50));
